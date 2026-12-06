@@ -776,17 +776,17 @@ void AQ_Tighten_Layout_Spacers( QLayout *layout, int gap_px )
 	}
 }
 
-void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
+QWidget *AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 {
 	if( ! tab )
-		return;
+		return nullptr;
 	QLayout *old = tab->layout();
 	if( ! old )
-		return;
+		return nullptr;
 	// Already wrapped?
-	if( tab->findChild<QScrollArea*>( QStringLiteral( "AQ_Tab_Scroll" ),
-	                                  Qt::FindDirectChildrenOnly ) )
-		return;
+	if( QScrollArea *existing = tab->findChild<QScrollArea*>( QStringLiteral( "AQ_Tab_Scroll" ),
+	                                                          Qt::FindDirectChildrenOnly ) )
+		return existing->widget();
 
 	QWidget *inner = new QWidget();
 	inner->setObjectName( inner_object_name.isEmpty()
@@ -803,9 +803,26 @@ void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 	// Drain the old layout. Must use addWidget/addLayout — addItem() does NOT
 	// reparent widgets, which left them as invisible siblings of the scroll area
 	// (blank Machine tab on Qt 5 West tabs).
+	//
+	// QLayout inherits QLayoutItem, so a nested layout *is* the item takeAt()
+	// returns. addLayout() takes ownership of that same object. Deleting it
+	// afterwards frees the layout the new page still holds (double-free, then
+	// an access violation inside Qt5Widgets the next time the page is shown).
+	// QGridLayout::takeAt() unparents nested layouts; other layouts may leave
+	// them as QObject children of `old`, which `delete old` would also free.
 	QList<QLayoutItem *> items;
 	while( old->count() > 0 )
-		items.append( old->takeAt( 0 ) );
+	{
+		QLayoutItem *it = old->takeAt( 0 );
+		if( ! it )
+			break;
+		if( QLayout *sub = it->layout() )
+		{
+			if( sub->parent() == old )
+				sub->setParent( nullptr );
+		}
+		items.append( it );
+	}
 	delete old;
 
 	for( QLayoutItem *it : items )
@@ -819,8 +836,9 @@ void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 		}
 		else if( QLayout *sub = it->layout() )
 		{
+			// addLayout() owns `sub`. `it` is that layout's QLayoutItem
+			// base, so delete it would free `sub` while the page still uses it.
 			innerLay->addLayout( sub );
-			delete it;
 		}
 		else
 		{
@@ -848,6 +866,7 @@ void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 
 	inner->adjustSize();
 	inner->show();
+	return inner;
 }
 
 void AQ_Cap_Content_Width( QWidget *root, int max_width )
