@@ -35,7 +35,7 @@
 #include <QGroupBox>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QGridLayout>
+#include <QBoxLayout>
 #include <QRadioButton>
 
 #include "Advanced_Settings_Window.h"
@@ -55,7 +55,32 @@ Advanced_Settings_Window::Advanced_Settings_Window( QWidget *parent )
 	ui.setupUi( this );
 
 	setSizePolicy( QSizePolicy::Preferred, QSizePolicy::Preferred );
-	AQ_Make_Tab_Scrollable( ui.Tab_General );
+	// The helper deletes Tab_General's QGridLayout. ui.gridLayout is that
+	// object; using it afterwards is a use-after-free inside Qt5Widgets
+	// (Preferences crashes on ARM64 Windows, and sometimes on x64). New
+	// sections go on the scroll page, which is what stays on screen.
+	QWidget *generalPage = AQ_Make_Tab_Scrollable( ui.Tab_General );
+	ui.gridLayout = nullptr;
+	QBoxLayout *generalLay = generalPage
+		? qobject_cast<QBoxLayout *>( generalPage->layout() ) : nullptr;
+
+	auto add_to_general = [generalLay]( QWidget *w, bool at_top ) {
+		if( ! generalLay || ! w )
+			return;
+		if( at_top )
+		{
+			generalLay->insertWidget( 0, w );
+			return;
+		}
+		int at = generalLay->count();
+		if( at > 0 )
+		{
+			QLayoutItem *last = generalLay->itemAt( at - 1 );
+			if( last && last->spacerItem() )
+				--at;
+		}
+		generalLay->insertWidget( at, w );
+	};
 
     settings_widget = new Settings_Widget( ui.All_Tabs, QBoxLayout::TopToBottom, true, false );
 
@@ -124,9 +149,11 @@ Advanced_Settings_Window::Advanced_Settings_Window( QWidget *parent )
 		pathLay->addWidget( TB_QEMU_Custom_Browse );
 		srcLay->addLayout( pathLay );
 
-		ui.gridLayout->setContentsMargins( 8, 8, 8, 8 );
-		ui.gridLayout->setVerticalSpacing( 8 );
-		ui.gridLayout->setColumnStretch( 0, 1 );
+		if( generalLay )
+		{
+			generalLay->setContentsMargins( 8, 8, 8, 8 );
+			generalLay->setSpacing( 8 );
+		}
 
 		QWidget *srcWrap = new QWidget( ui.Tab_General );
 		srcWrap->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Preferred );
@@ -135,7 +162,8 @@ Advanced_Settings_Window::Advanced_Settings_Window( QWidget *parent )
 		wrapLay->setSpacing( 6 );
 		wrapLay->addWidget( help );
 		wrapLay->addWidget( GB_QEMU_Source );
-		ui.gridLayout->addWidget( srcWrap, 0, 0, 1, 2 );
+		// Row 0 of the old grid: full width, above the emulator table.
+		add_to_general( srcWrap, true );
 
 		const bool has_bundled = AQ_Has_Bundled_QEMU();
 		const bool has_system = AQ_Has_System_QEMU();
@@ -327,8 +355,8 @@ Advanced_Settings_Window::Advanced_Settings_Window( QWidget *parent )
 		note->setWordWrap( true );
 		wslLay->addWidget( note );
 
-		if( QGridLayout *gl = qobject_cast<QGridLayout*>( ui.Tab_General->layout() ) )
-			gl->addWidget( wslBox, gl->rowCount(), 0, 1, gl->columnCount() );
+		// Below the emulator list (old grid rowCount), still inside the scroller.
+		add_to_general( wslBox, false );
 
 		connect( TB_WSL_Probe, SIGNAL(clicked()), this, SLOT(On_TB_WSL_Probe_clicked()) );
 		connect( CB_WSL_Distro, SIGNAL(currentIndexChanged(int)), this, SLOT(On_CB_WSL_Distro_currentIndexChanged(int)) );
@@ -384,8 +412,7 @@ Advanced_Settings_Window::Advanced_Settings_Window( QWidget *parent )
 		add_fw_row( tr( "img4:" ), QStringLiteral( "Apple_SoC_Firmware/img4" ),
 			tr( "Select img4 (img4lib)" ), &Edit_FW_Img4 );
 
-		if( QGridLayout *gl = qobject_cast<QGridLayout*>( ui.Tab_General->layout() ) )
-			gl->addWidget( fwBox, gl->rowCount(), 0, 1, gl->columnCount() );
+		add_to_general( fwBox, false );
 	}
 	
 	QHeaderView *hv = new QHeaderView( Qt::Vertical, ui.Emulators_Table );
