@@ -788,6 +788,16 @@ static void AQ_Detach_Nested_Layout( QLayout *old, QLayoutItem *it )
 	}
 }
 
+static void AQ_Collapse_Expanding_Spacer( QLayoutItem *it )
+{
+	QSpacerItem *sp = it ? it->spacerItem() : nullptr;
+	if( ! sp )
+		return;
+	const QSizePolicy::Policy vp = sp->sizePolicy().verticalPolicy();
+	if( vp == QSizePolicy::Expanding || vp == QSizePolicy::MinimumExpanding )
+		sp->changeSize( 20, 6, QSizePolicy::Minimum, QSizePolicy::Fixed );
+}
+
 static void AQ_Move_Layout_Item( QBoxLayout *dest, QLayoutItem *it )
 {
 	if( ! dest || ! it )
@@ -809,8 +819,7 @@ static void AQ_Move_Layout_Item( QBoxLayout *dest, QLayoutItem *it )
 	}
 	else
 	{
-		if( QSpacerItem *sp = it->spacerItem() )
-			sp->changeSize( 20, 6, QSizePolicy::Minimum, QSizePolicy::Fixed );
+		AQ_Collapse_Expanding_Spacer( it );
 		dest->addItem( it );
 	}
 }
@@ -832,6 +841,8 @@ static void AQ_Move_Grid_Item( QGridLayout *dest, QGridLayout *src, QLayoutItem 
 	}
 	else
 	{
+		// Design-time Expanding spacers invent empty scroll height; keep a small gap.
+		AQ_Collapse_Expanding_Spacer( it );
 		dest->addItem( it, row, col, rowSpan, colSpan );
 	}
 }
