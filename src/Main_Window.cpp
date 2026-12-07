@@ -211,11 +211,19 @@ Main_Window::Main_Window( QWidget *parent )
 	Build_Apple_SoC_Inferno_Ui();
 	Build_Next_ROM_Ui();
 
-	// Make the options body inside Advanced Options scrollable while keeping OK/Cancel fixed at the bottom
-	if( ui_ao.groupBox_options && ui_ao.groupBox_options->parentWidget() )
+	// Scroll Advanced Options / CLI / Intel macOS together, but keep OK/Cancel
+	// fixed under the scroller (they live in the same dialog grid).
+	if( Advanced_Options )
 	{
-		QWidget *container = ui_ao.groupBox_options->parentWidget();
-		AQ_Make_Tab_Scrollable( container, QStringLiteral( "AQ_Adv_Options_Inner" ) );
+		QWidget *page = AQ_Make_Tab_Scrollable(
+			Advanced_Options, QStringLiteral( "AQ_Adv_Options_Inner" ) );
+		if( page && ui_ao.buttonBox )
+		{
+			if( QLayout *pageLay = page->layout() )
+				pageLay->removeWidget( ui_ao.buttonBox );
+			if( QVBoxLayout *outer = qobject_cast<QVBoxLayout *>( Advanced_Options->layout() ) )
+				outer->addWidget( ui_ao.buttonBox );
+		}
 	}
 
 	// File → Storage browser (VM_Directory pool)

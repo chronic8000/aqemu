@@ -18,6 +18,7 @@
 #include <QSpacerItem>
 #include <QVBoxLayout>
 #include <QGridLayout>
+#include <QVector>
 #include <QScrollArea>
 #include <QFrame>
 #include <QSizePolicy>
@@ -776,17 +777,87 @@ void AQ_Tighten_Layout_Spacers( QLayout *layout, int gap_px )
 	}
 }
 
-void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
+static void AQ_Detach_Nested_Layout( QLayout *old, QLayoutItem *it )
+{
+	if( ! old || ! it )
+		return;
+	if( QLayout *sub = it->layout() )
+	{
+		if( sub->parent() == old )
+			sub->setParent( nullptr );
+	}
+}
+
+static void AQ_Collapse_Expanding_Spacer( QLayoutItem *it )
+{
+	QSpacerItem *sp = it ? it->spacerItem() : nullptr;
+	if( ! sp )
+		return;
+	const QSizePolicy::Policy vp = sp->sizePolicy().verticalPolicy();
+	if( vp == QSizePolicy::Expanding || vp == QSizePolicy::MinimumExpanding )
+		sp->changeSize( 20, 6, QSizePolicy::Minimum, QSizePolicy::Fixed );
+}
+
+static void AQ_Move_Layout_Item( QBoxLayout *dest, QLayoutItem *it )
+{
+	if( ! dest || ! it )
+		return;
+	// Must use addWidget/addLayout — addItem() does NOT reparent widgets,
+	// which left them as invisible siblings of the scroll area
+	// (blank Machine tab on Qt 5 West tabs).
+	//
+	// QLayout inherits QLayoutItem, so a nested layout *is* the item takeAt()
+	// returns. addLayout() takes ownership of that same object — do not delete it.
+	if( QWidget *w = it->widget() )
+	{
+		dest->addWidget( w );
+		delete it;
+	}
+	else if( QLayout *sub = it->layout() )
+	{
+		dest->addLayout( sub );
+	}
+	else
+	{
+		AQ_Collapse_Expanding_Spacer( it );
+		dest->addItem( it );
+	}
+}
+
+static void AQ_Move_Grid_Item( QGridLayout *dest, QGridLayout *src, QLayoutItem *it,
+	int row, int col, int rowSpan, int colSpan )
+{
+	if( ! dest || ! it )
+		return;
+	AQ_Detach_Nested_Layout( src, it );
+	if( QWidget *w = it->widget() )
+	{
+		dest->addWidget( w, row, col, rowSpan, colSpan );
+		delete it;
+	}
+	else if( QLayout *sub = it->layout() )
+	{
+		dest->addLayout( sub, row, col, rowSpan, colSpan );
+	}
+	else
+	{
+		// Keep Expanding spacers in grids — on the Emulator page the spacer under
+		// Find/Add/Delete shares a rowspan with the table and gives that column height.
+		dest->addItem( it, row, col, rowSpan, colSpan );
+	}
+}
+
+QWidget *AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 {
 	if( ! tab )
-		return;
+		return nullptr;
 	QLayout *old = tab->layout();
 	if( ! old )
-		return;
+		return nullptr;
 	// Already wrapped?
-	if( tab->findChild<QScrollArea*>( QStringLiteral( "AQ_Tab_Scroll" ),
-	                                  Qt::FindDirectChildrenOnly ) )
-		return;
+	if( QScrollArea *existing = tab->findChild<QScrollArea*>( QStringLiteral( "AQ_Tab_Scroll" ),
+	                                                          Qt::FindDirectChildrenOnly ) )
+		return existing->widget();
 
 	QWidget *inner = new QWidget();
 	inner->setObjectName( inner_object_name.isEmpty()
@@ -795,42 +866,70 @@ void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 	inner->setSizePolicy( QSizePolicy::Preferred, QSizePolicy::Minimum );
 	inner->setAutoFillBackground( true );
 
-	QVBoxLayout *innerLay = new QVBoxLayout( inner );
-	innerLay->setContentsMargins( 10, 8, 14, 12 );
-	innerLay->setSpacing( 6 );
-	innerLay->setSizeConstraint( QLayout::SetMinimumSize );
-
-	// Drain the old layout. Must use addWidget/addLayout — addItem() does NOT
-	// reparent widgets, which left them as invisible siblings of the scroll area
-	// (blank Machine tab on Qt 5 West tabs).
-	QList<QLayoutItem *> items;
-	while( old->count() > 0 )
-		items.append( old->takeAt( 0 ) );
-	delete old;
-
-	for( QLayoutItem *it : items )
+	// Preferences Emulator is a real multi-column QGridLayout (table | buttons).
+	// Flattening that into a QVBoxLayout stacked the button strip above the table
+	// and made the lower half look broken. Keep grid cells in place.
+	if( QGridLayout *oldGrid = qobject_cast<QGridLayout *>( old ) )
 	{
-		if( ! it )
-			continue;
-		if( QWidget *w = it->widget() )
-		{
-			innerLay->addWidget( w ); // reparents onto inner
-			delete it;
-		}
-		else if( QLayout *sub = it->layout() )
-		{
-			innerLay->addLayout( sub );
-			delete it;
-		}
-		else
-		{
-			if( QSpacerItem *sp = it->spacerItem() )
-				sp->changeSize( 20, 6, QSizePolicy::Minimum, QSizePolicy::Fixed );
-			innerLay->addItem( it );
-		}
-	}
+		const QMargins margins = oldGrid->contentsMargins();
+		const int hspace = oldGrid->horizontalSpacing();
+		const int vspace = oldGrid->verticalSpacing();
+		const QLayout::SizeConstraint constraint = oldGrid->sizeConstraint();
+		const int rows = oldGrid->rowCount();
+		const int cols = oldGrid->columnCount();
+		QVector<int> rowStretch( rows );
+		QVector<int> colStretch( cols );
+		for( int r = 0; r < rows; ++r )
+			rowStretch[r] = oldGrid->rowStretch( r );
+		for( int c = 0; c < cols; ++c )
+			colStretch[c] = oldGrid->columnStretch( c );
 
-	innerLay->addStretch( 1 );
+		QGridLayout *innerGrid = new QGridLayout( inner );
+		innerGrid->setContentsMargins( margins );
+		innerGrid->setHorizontalSpacing( hspace );
+		innerGrid->setVerticalSpacing( vspace );
+		innerGrid->setSizeConstraint( constraint == QLayout::SetDefaultConstraint
+			? QLayout::SetMinimumSize : constraint );
+
+		while( oldGrid->count() > 0 )
+		{
+			int row = 0, col = 0, rowSpan = 1, colSpan = 1;
+			oldGrid->getItemPosition( 0, &row, &col, &rowSpan, &colSpan );
+			QLayoutItem *it = oldGrid->takeAt( 0 );
+			if( ! it )
+				break;
+			AQ_Move_Grid_Item( innerGrid, oldGrid, it, row, col, rowSpan, colSpan );
+		}
+		delete oldGrid;
+
+		for( int r = 0; r < rowStretch.size(); ++r )
+			innerGrid->setRowStretch( r, rowStretch.at( r ) );
+		for( int c = 0; c < colStretch.size(); ++c )
+			innerGrid->setColumnStretch( c, colStretch.at( c ) );
+	}
+	else
+	{
+		QVBoxLayout *innerLay = new QVBoxLayout( inner );
+		innerLay->setContentsMargins( 10, 8, 14, 12 );
+		innerLay->setSpacing( 6 );
+		innerLay->setSizeConstraint( QLayout::SetMinimumSize );
+
+		QList<QLayoutItem *> items;
+		while( old->count() > 0 )
+		{
+			QLayoutItem *it = old->takeAt( 0 );
+			if( ! it )
+				break;
+			AQ_Detach_Nested_Layout( old, it );
+			items.append( it );
+		}
+		delete old;
+
+		for( QLayoutItem *it : items )
+			AQ_Move_Layout_Item( innerLay, it );
+
+		innerLay->addStretch( 1 );
+	}
 
 	QScrollArea *scroll = new QScrollArea( tab );
 	scroll->setObjectName( QStringLiteral( "AQ_Tab_Scroll" ) );
@@ -848,6 +947,7 @@ void AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 
 	inner->adjustSize();
 	inner->show();
+	return inner;
 }
 
 void AQ_Cap_Content_Width( QWidget *root, int max_width )
