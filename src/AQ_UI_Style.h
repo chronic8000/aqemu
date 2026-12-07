@@ -79,10 +79,12 @@ void AQ_Style_Card( QWidget *w, int max_width = 0 );
 /**
  * Move an existing layout into a scrollable inner page (packs to top).
  *
- * Deletes the widget's previous QLayout. Pointers to that object, including
- * uic members such as ui.gridLayout, are dangling afterwards and must not be
- * used. Returns the inner page (add further widgets to its layout), or
- * nullptr when tab is null or has no layout.
+ * Deletes the widget's previous QLayout object and installs a replacement on
+ * the returned inner page. QGridLayout cell positions are preserved; other
+ * layouts are moved into a vertical page. uic members that pointed at the old
+ * layout (for example ui.gridLayout) are dangling — reassign them from
+ * page->layout() after this call. Returns the inner page, or nullptr when
+ * tab is null or has no layout.
  */
 QWidget *AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name = QString() );
 
