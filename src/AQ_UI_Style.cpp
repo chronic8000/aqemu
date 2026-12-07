@@ -841,8 +841,8 @@ static void AQ_Move_Grid_Item( QGridLayout *dest, QGridLayout *src, QLayoutItem 
 	}
 	else
 	{
-		// Design-time Expanding spacers invent empty scroll height; keep a small gap.
-		AQ_Collapse_Expanding_Spacer( it );
+		// Keep Expanding spacers in grids — on the Emulator page the spacer under
+		// Find/Add/Delete shares a rowspan with the table and gives that column height.
 		dest->addItem( it, row, col, rowSpan, colSpan );
 	}
 }
