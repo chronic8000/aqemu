@@ -18,6 +18,7 @@
 #include <QSpacerItem>
 #include <QVBoxLayout>
 #include <QGridLayout>
+#include <QVector>
 #include <QScrollArea>
 #include <QFrame>
 #include <QSizePolicy>
@@ -776,6 +777,65 @@ void AQ_Tighten_Layout_Spacers( QLayout *layout, int gap_px )
 	}
 }
 
+static void AQ_Detach_Nested_Layout( QLayout *old, QLayoutItem *it )
+{
+	if( ! old || ! it )
+		return;
+	if( QLayout *sub = it->layout() )
+	{
+		if( sub->parent() == old )
+			sub->setParent( nullptr );
+	}
+}
+
+static void AQ_Move_Layout_Item( QBoxLayout *dest, QLayoutItem *it )
+{
+	if( ! dest || ! it )
+		return;
+	// Must use addWidget/addLayout — addItem() does NOT reparent widgets,
+	// which left them as invisible siblings of the scroll area
+	// (blank Machine tab on Qt 5 West tabs).
+	//
+	// QLayout inherits QLayoutItem, so a nested layout *is* the item takeAt()
+	// returns. addLayout() takes ownership of that same object — do not delete it.
+	if( QWidget *w = it->widget() )
+	{
+		dest->addWidget( w );
+		delete it;
+	}
+	else if( QLayout *sub = it->layout() )
+	{
+		dest->addLayout( sub );
+	}
+	else
+	{
+		if( QSpacerItem *sp = it->spacerItem() )
+			sp->changeSize( 20, 6, QSizePolicy::Minimum, QSizePolicy::Fixed );
+		dest->addItem( it );
+	}
+}
+
+static void AQ_Move_Grid_Item( QGridLayout *dest, QGridLayout *src, QLayoutItem *it,
+	int row, int col, int rowSpan, int colSpan )
+{
+	if( ! dest || ! it )
+		return;
+	AQ_Detach_Nested_Layout( src, it );
+	if( QWidget *w = it->widget() )
+	{
+		dest->addWidget( w, row, col, rowSpan, colSpan );
+		delete it;
+	}
+	else if( QLayout *sub = it->layout() )
+	{
+		dest->addLayout( sub, row, col, rowSpan, colSpan );
+	}
+	else
+	{
+		dest->addItem( it, row, col, rowSpan, colSpan );
+	}
+}
+
 QWidget *AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name )
 {
 	if( ! tab )
@@ -795,60 +855,70 @@ QWidget *AQ_Make_Tab_Scrollable( QWidget *tab, const QString &inner_object_name 
 	inner->setSizePolicy( QSizePolicy::Preferred, QSizePolicy::Minimum );
 	inner->setAutoFillBackground( true );
 
-	QVBoxLayout *innerLay = new QVBoxLayout( inner );
-	innerLay->setContentsMargins( 10, 8, 14, 12 );
-	innerLay->setSpacing( 6 );
-	innerLay->setSizeConstraint( QLayout::SetMinimumSize );
-
-	// Drain the old layout. Must use addWidget/addLayout — addItem() does NOT
-	// reparent widgets, which left them as invisible siblings of the scroll area
-	// (blank Machine tab on Qt 5 West tabs).
-	//
-	// QLayout inherits QLayoutItem, so a nested layout *is* the item takeAt()
-	// returns. addLayout() takes ownership of that same object. Deleting it
-	// afterwards frees the layout the new page still holds (double-free, then
-	// an access violation inside Qt5Widgets the next time the page is shown).
-	// QGridLayout::takeAt() unparents nested layouts; other layouts may leave
-	// them as QObject children of `old`, which `delete old` would also free.
-	QList<QLayoutItem *> items;
-	while( old->count() > 0 )
+	// Preferences Emulator is a real multi-column QGridLayout (table | buttons).
+	// Flattening that into a QVBoxLayout stacked the button strip above the table
+	// and made the lower half look broken. Keep grid cells in place.
+	if( QGridLayout *oldGrid = qobject_cast<QGridLayout *>( old ) )
 	{
-		QLayoutItem *it = old->takeAt( 0 );
-		if( ! it )
-			break;
-		if( QLayout *sub = it->layout() )
-		{
-			if( sub->parent() == old )
-				sub->setParent( nullptr );
-		}
-		items.append( it );
-	}
-	delete old;
+		const QMargins margins = oldGrid->contentsMargins();
+		const int hspace = oldGrid->horizontalSpacing();
+		const int vspace = oldGrid->verticalSpacing();
+		const QLayout::SizeConstraint constraint = oldGrid->sizeConstraint();
+		const int rows = oldGrid->rowCount();
+		const int cols = oldGrid->columnCount();
+		QVector<int> rowStretch( rows );
+		QVector<int> colStretch( cols );
+		for( int r = 0; r < rows; ++r )
+			rowStretch[r] = oldGrid->rowStretch( r );
+		for( int c = 0; c < cols; ++c )
+			colStretch[c] = oldGrid->columnStretch( c );
 
-	for( QLayoutItem *it : items )
+		QGridLayout *innerGrid = new QGridLayout( inner );
+		innerGrid->setContentsMargins( margins );
+		innerGrid->setHorizontalSpacing( hspace );
+		innerGrid->setVerticalSpacing( vspace );
+		innerGrid->setSizeConstraint( constraint == QLayout::SetDefaultConstraint
+			? QLayout::SetMinimumSize : constraint );
+
+		while( oldGrid->count() > 0 )
+		{
+			int row = 0, col = 0, rowSpan = 1, colSpan = 1;
+			oldGrid->getItemPosition( 0, &row, &col, &rowSpan, &colSpan );
+			QLayoutItem *it = oldGrid->takeAt( 0 );
+			if( ! it )
+				break;
+			AQ_Move_Grid_Item( innerGrid, oldGrid, it, row, col, rowSpan, colSpan );
+		}
+		delete oldGrid;
+
+		for( int r = 0; r < rowStretch.size(); ++r )
+			innerGrid->setRowStretch( r, rowStretch.at( r ) );
+		for( int c = 0; c < colStretch.size(); ++c )
+			innerGrid->setColumnStretch( c, colStretch.at( c ) );
+	}
+	else
 	{
-		if( ! it )
-			continue;
-		if( QWidget *w = it->widget() )
-		{
-			innerLay->addWidget( w ); // reparents onto inner
-			delete it;
-		}
-		else if( QLayout *sub = it->layout() )
-		{
-			// addLayout() owns `sub`. `it` is that layout's QLayoutItem
-			// base, so delete it would free `sub` while the page still uses it.
-			innerLay->addLayout( sub );
-		}
-		else
-		{
-			if( QSpacerItem *sp = it->spacerItem() )
-				sp->changeSize( 20, 6, QSizePolicy::Minimum, QSizePolicy::Fixed );
-			innerLay->addItem( it );
-		}
-	}
+		QVBoxLayout *innerLay = new QVBoxLayout( inner );
+		innerLay->setContentsMargins( 10, 8, 14, 12 );
+		innerLay->setSpacing( 6 );
+		innerLay->setSizeConstraint( QLayout::SetMinimumSize );
 
-	innerLay->addStretch( 1 );
+		QList<QLayoutItem *> items;
+		while( old->count() > 0 )
+		{
+			QLayoutItem *it = old->takeAt( 0 );
+			if( ! it )
+				break;
+			AQ_Detach_Nested_Layout( old, it );
+			items.append( it );
+		}
+		delete old;
+
+		for( QLayoutItem *it : items )
+			AQ_Move_Layout_Item( innerLay, it );
+
+		innerLay->addStretch( 1 );
+	}
 
 	QScrollArea *scroll = new QScrollArea( tab );
 	scroll->setObjectName( QStringLiteral( "AQ_Tab_Scroll" ) );
