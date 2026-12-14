@@ -1,3 +1,15 @@
+2026-12-14 Chronic Engineering — AQEMU 1.7.2.0
+
+	* File → Preferences no longer crashes on ARM64 Windows. Making the
+	  Emulator tab scrollable deleted ui.gridLayout; later setup still
+	  used that pointer (use-after-free inside Qt5Widgets). The scroll
+	  page keeps the grid cells, and ui.gridLayout points at the live
+	  layout again (#129).
+	* Advanced Options scrolls options/CLI/Intel macOS while OK/Cancel
+	  stay pinned under the scroller.
+	* Store/MSIX Identity Version and About/version UI read 1.7.2.0 from
+	  VERSION.txt for dual-arch (x64 and ARM64) packages.
+
 2026-11-15 Chronic Engineering — AQEMU 1.7.0.0
 
 	* Version bump from the 1.6.5 line: WHPX host detection, firmware setup,
