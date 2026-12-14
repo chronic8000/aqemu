@@ -57,7 +57,7 @@ if (-not $Version) {
             $Version = $raw
         }
     } else {
-        $Version = "1.7.0.0"
+        $Version = "1.7.2.0"
     }
 }
 
