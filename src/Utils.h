@@ -196,7 +196,8 @@ QString AQ_Qemu_Drive_File_Key( const QString &path );
 /**
  * True when this operating system can run the named QEMU host driver.
  * Linux-only names (alsa, oss, pa, pipewire, jack, sndio, coreaudio) are
- * false on Windows. DirectSound and SDL are false on Windows ARM.
+ * false on Windows. SDL is false on Windows ARM. DirectSound is allowed
+ * when this QEMU build lists it.
  * A Linux process, including QEMU inside WSL, is not this check.
  */
 bool AQ_Audio_Host_Can_Use( const QString &driver );
@@ -205,8 +206,8 @@ bool AQ_Audio_Host_Can_Use( const QString &driver );
  * Probe this QEMU binary's -audiodev help and the host sound servers.
  * preferred is used when that binary lists it and the host can run it.
  * Otherwise the first driver in the platform order that both sides accept.
- * Windows x86_64: DirectSound, then SDL. Windows ARM64 has no safe
- * speaker driver in this QEMU (DirectSound crashes, SDL is not built).
+ * Windows x86_64: DirectSound, then SDL. Windows ARM64: DirectSound.
+ * SDL is not in the ARM64 QEMU build.
  * Spice is used only when the same launch passes -spice.
  * Linux x86_64 and ARM64, including WSL: ALSA. Pulse or PipeWire only
  * when that session is running.

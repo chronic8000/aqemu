@@ -606,6 +606,7 @@ static QString Rewrite_Drive_File_Option( const QString &opt )
 			key == QLatin1String( "filename" ) ||
 			key == QLatin1String( "file.filename" ) ||
 			key == QLatin1String( "romfile" ) ||
+			key == QLatin1String( "splash" ) ||
 			key.endsWith( QLatin1String( ".filename" ) ) ||
 			key.endsWith( QLatin1String( ".path" ) ) ||
 			key == QLatin1String( "trustcache" ) ||
@@ -663,7 +664,8 @@ QStringList Rewrite_Args_For_WSL( const QStringList &win_args )
 
 		if( a == QLatin1String( "-drive" ) || a == QLatin1String( "-blockdev" ) ||
 		    a == QLatin1String( "-fsdev" ) || a == QLatin1String( "-chardev" ) ||
-		    a == QLatin1String( "-machine" ) || a == QLatin1String( "-device" ) )
+		    a == QLatin1String( "-machine" ) || a == QLatin1String( "-device" ) ||
+		    a == QLatin1String( "-boot" ) )
 		{
 			out << a;
 			if( i + 1 < win_args.size() )

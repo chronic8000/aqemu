@@ -20,6 +20,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$(cd "$(dirname "$0")" && pwd)/msys_prefix.sh"
 MSYS_ROOT="$(aqemu_resolve_msys_root)"
 QEMU_QUALCOMM_URL="https://github.com/qualcomm/qemu.git"
+# Pin the Qualcomm tree used by the Windows ARM64 QEMU already on this branch.
+# Override with AQEMU_QEMU_QUALCOMM_REF only when intentionally moving the pin.
+QEMU_QUALCOMM_REF="${AQEMU_QEMU_QUALCOMM_REF:-20c0565dea3cafee2ac9f1e9e28b4ee2b1df7746}"
 QEMU_SRC="${AQEMU_QEMU_SRC:-${ROOT}/third_party/qemu-qualcomm}"
 TARGET_ARG="${1:-all}"
 PREFIX="${2:-${ROOT}/third_party/qemu-install-arm64}"
@@ -124,8 +127,12 @@ done
 
 if [[ ! -f "${QEMU_SRC}/configure" && ! -f "${QEMU_SRC}/meson.build" ]]; then
   if [[ "${QEMU_SRC}" == "${ROOT}/third_party/qemu-qualcomm" ]]; then
-    echo "Qualcomm QEMU sources missing. Cloning ${QEMU_QUALCOMM_URL} -> ${QEMU_SRC}"
-    git clone --depth 1 "${QEMU_QUALCOMM_URL}" "${QEMU_SRC}"
+    echo "Qualcomm QEMU sources missing. Fetching ${QEMU_QUALCOMM_URL} at ${QEMU_QUALCOMM_REF} -> ${QEMU_SRC}"
+    mkdir -p "${QEMU_SRC}"
+    git -C "${QEMU_SRC}" init
+    git -C "${QEMU_SRC}" remote add origin "${QEMU_QUALCOMM_URL}"
+    git -C "${QEMU_SRC}" fetch --depth 1 origin "${QEMU_QUALCOMM_REF}"
+    git -C "${QEMU_SRC}" checkout --detach FETCH_HEAD
   else
     echo "QEMU sources missing. Running: git submodule update --init --depth 1 third_party/qemu"
     git -C "${ROOT}" submodule update --init --depth 1 third_party/qemu

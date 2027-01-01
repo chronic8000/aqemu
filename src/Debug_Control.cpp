@@ -304,6 +304,8 @@ class Debug_Session
 				return Op_Compare();
 			if( op == QLatin1String( "start_vm" ) )
 				return Op_Start( cmd );
+			if( op == QLatin1String( "wait" ) )
+				return Op_Wait( cmd );
 			if( op == QLatin1String( "stop_vm" ) )
 				return Op_Stop();
 			if( op == QLatin1String( "status" ) )
@@ -484,7 +486,7 @@ class Debug_Session
 			else
 				vm->Set_CD_ROM( VM_Storage_Device( false, QString() ) );
 
-			vm->Use_Launch_Via_WSL( false );
+			vm->Use_Launch_Via_WSL( cmd.value( QStringLiteral( "wsl" ) ).toBool( false ) );
 			vm->Use_Local_Time( true );
 
 			QList<VM::Boot_Order> boot = VM::Expand_Boot_Order_List( QList<VM::Boot_Order>() );
@@ -594,6 +596,26 @@ class Debug_Session
 			int boot_ix = args.indexOf( QStringLiteral( "-boot" ) );
 			if( boot_ix >= 0 && boot_ix + 1 < args.count() )
 				o.insert( QStringLiteral( "boot_arg" ), args[ boot_ix + 1 ] );
+			bool cd_attached = false;
+			for( int i = 0; i < args.count(); ++i )
+			{
+				if( args[i].contains( QLatin1String( "media=cdrom" ) ) ||
+				    args[i].contains( QLatin1String( "aqemu-cdrom" ) ) ||
+				    args[i].contains( QLatin1String( "scsi-cd" ) ) ||
+				    args[i].contains( QLatin1String( "ide-cd" ) ) )
+					cd_attached = true;
+			}
+			o.insert( QStringLiteral( "cd_attached" ), cd_attached );
+			const int audio_ix = args.indexOf( QStringLiteral( "-audiodev" ) );
+			if( audio_ix >= 0 && audio_ix + 1 < args.count() )
+				o.insert( QStringLiteral( "audiodev" ), args[ audio_ix + 1 ] );
+			const int machine_ix = args.indexOf( QStringLiteral( "-machine" ) );
+			if( machine_ix >= 0 && machine_ix + 1 < args.count() )
+				o.insert( QStringLiteral( "machine_arg" ), args[ machine_ix + 1 ] );
+			const int display_ix = args.indexOf( QStringLiteral( "-display" ) );
+			if( display_ix >= 0 && display_ix + 1 < args.count() )
+				o.insert( QStringLiteral( "display" ), args[ display_ix + 1 ] );
+			o.insert( QStringLiteral( "wsl" ), vm->Use_Launch_Via_WSL() );
 			if( vm->Use_Launch_Via_WSL() )
 			{
 				const QStringList wsl = Rewrite_Args_For_WSL( args );
@@ -634,6 +656,29 @@ class Debug_Session
 					bootindex = true;
 			}
 			o.insert( QStringLiteral( "has_bootindex" ), bootindex );
+			return o;
+		}
+
+		QJsonObject Op_Wait( const QJsonObject &cmd )
+		{
+			int ms = cmd.value( QStringLiteral( "ms" ) ).toInt( 1000 );
+			if( ms < 0 )
+				ms = 0;
+			if( ms > 120000 )
+				ms = 120000;
+			QElapsedTimer t;
+			t.start();
+			while( t.elapsed() < ms )
+			{
+				QApplication::processEvents( QEventLoop::AllEvents, 50 );
+				Debug_Dismiss_Modals();
+				QThread::msleep( 50 );
+			}
+			QJsonObject o = Ok( QStringLiteral( "wait" ) );
+			o.insert( QStringLiteral( "ms" ), ms );
+			Virtual_Machine *vm = Current();
+			if( vm )
+				o.insert( QStringLiteral( "state" ), vm->Get_State_Text() );
 			return o;
 		}
 

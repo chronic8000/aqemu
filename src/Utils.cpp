@@ -1562,10 +1562,10 @@ bool AQ_Audio_Host_Can_Use( const QString &driver )
 	    || d == QLatin1String( "jack" ) || d == QLatin1String( "sndio" )
 	    || d == QLatin1String( "coreaudio" ) )
 		return false;
-	// This QEMU's DirectSound backend access-violates on Windows ARM
-	// (exit 0xC0000005). SDL is compiled out of the Store package.
+	// SDL is not in the Windows ARM64 QEMU build. DirectSound is, and a
+	// virt+HDA start with -audiodev dsound stayed up on this host.
 #if defined(_M_ARM64) || defined(__aarch64__)
-	if( d == QLatin1String( "dsound" ) || d == QLatin1String( "sdl" ) )
+	if( d == QLatin1String( "sdl" ) )
 		return false;
 #endif
 	return true;
@@ -1604,11 +1604,12 @@ static QStringList AQ_Audio_Backend_Priority()
 {
 #ifdef Q_OS_WIN
 	// Speakers. Spice is not here: it is legal only when the launch also
-	// passes -spice, and the picker adds it in that case. DirectSound
-	// crashes this QEMU on Windows ARM. SDL is not in that build.
+	// passes -spice, and the picker adds it in that case. DirectSound is
+	// the Windows speaker backend on both x64 and ARM64. SDL is x64 only.
 	QStringList order;
+	order << QStringLiteral( "dsound" );
 #if !defined(_M_ARM64) && !defined(__aarch64__)
-	order << QStringLiteral( "dsound" ) << QStringLiteral( "sdl" );
+	order << QStringLiteral( "sdl" );
 #endif
 	order << QStringLiteral( "none" );
 	return order;
@@ -2362,12 +2363,14 @@ bool Update_Emulators_List()
 			{
 				const QString dir = Emulators_List[ex].Get_Path();
 				const QString name = Emulators_List[ex].Get_Name();
+				// Apply already reloads the emulator list. Do not call
+				// Update_Emulators_List again: a binary whose probe failed
+				// stays out of the device map, and another pass would rebuild
+				// the same incomplete emulator forever.
 				repairing_incomplete_emulator = true;
-				const bool rebuilt = ! dir.isEmpty() &&
+				if( ! dir.isEmpty() )
 					AQ_Apply_QEMU_Dir_As_Default_Emulator( dir, name );
 				repairing_incomplete_emulator = false;
-				if( rebuilt )
-					return Update_Emulators_List();
 			}
 			break;
 		}
