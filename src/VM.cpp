@@ -6796,6 +6796,78 @@ static QString With_Bootindex( const QString &device_args, int boot_idx )
 	return device_args;
 }
 
+static bool Machine_Uses_Q35_IDE( const QString &machine )
+{
+	return machine.contains( QLatin1String( "q35" ), Qt::CaseInsensitive );
+}
+
+// if=ide,index=N maps to PIIX ide.N/2 on pc and to AHCI ide.N on q35.
+static QString IDE_Slot_Suffix_For_Index( const QString &machine, int index )
+{
+	int bus = 0;
+	int unit = 0;
+	if( Machine_Uses_Q35_IDE( machine ) )
+		bus = index;
+	else
+	{
+		bus = index / 2;
+		unit = index % 2;
+	}
+	return QStringLiteral( ",bus=ide.%1,unit=%2" ).arg( bus ).arg( unit );
+}
+
+static QString IDE_Slot_Suffix_For_Bus_Unit( int bus, int unit )
+{
+	return QStringLiteral( ",bus=ide.%1,unit=%2" ).arg( bus ).arg( unit );
+}
+
+static void Remove_Drive_Key( QString &drive, const QString &key )
+{
+	const QString token = key + QLatin1Char( '=' );
+	QStringList kept;
+	QString cur;
+	bool in_quote = false;
+	for( int i = 0; i < drive.size(); ++i )
+	{
+		const QChar c = drive.at( i );
+		if( c == QLatin1Char( '"' ) )
+			in_quote = ! in_quote;
+		if( c == QLatin1Char( ',' ) && ! in_quote )
+		{
+			if( ! cur.startsWith( token ) )
+				kept << cur;
+			cur.clear();
+		}
+		else
+			cur += c;
+	}
+	if( ! cur.isEmpty() && ! cur.startsWith( token ) )
+		kept << cur;
+	drive = kept.join( QLatin1Char( ',' ) );
+}
+
+static QString Probe_Drive_Format( const QString &path, const QString &stored )
+{
+	const QString fmt = stored.trimmed().toLower();
+	if( ! fmt.isEmpty() )
+		return fmt;
+	if( QFile::exists( path ) )
+	{
+		QFile image( path );
+		if( image.open( QIODevice::ReadOnly ) )
+		{
+			const QByteArray mag = image.read( 4 );
+			if( mag.size() == 4 && mag.at( 0 ) == 'Q' && mag.at( 1 ) == 'F' &&
+			    mag.at( 2 ) == 'I' && quint8( mag.at( 3 ) ) == 0xfb )
+				return QStringLiteral( "qcow2" );
+		}
+	}
+	if( path.endsWith( QLatin1String( ".qcow2" ), Qt::CaseInsensitive ) ||
+	    path.endsWith( QLatin1String( ".qcow" ), Qt::CaseInsensitive ) )
+		return QStringLiteral( "qcow2" );
+	return QString();
+}
+
 QString Virtual_Machine::Get_X86_Boot_Order_Letters() const
 {
 	QString letters;
@@ -7997,6 +8069,9 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			{
 				StorageArgs << "-drive" << QString( "file=%1,if=floppy,index=0,format=raw,id=aqemu-fd0" )
 					.arg( AQ_Normalize_File_Path( FD0.Get_File_Name() ) );
+				const int fd_boot = Bootindex_For( *this, VM::Boot_From_FDA );
+				if( fd_boot > 0 )
+					StorageArgs << "-global" << QStringLiteral( "isa-fdc.bootindexA=%1" ).arg( fd_boot );
 			}
 			else
 			{
@@ -8025,6 +8100,9 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			{
 				StorageArgs << "-drive" << QString( "file=%1,if=floppy,index=1,format=raw,id=aqemu-fd1" )
 					.arg( AQ_Normalize_File_Path( FD1.Get_File_Name() ) );
+				const int fd_boot = Bootindex_For( *this, VM::Boot_From_FDB );
+				if( fd_boot > 0 )
+					StorageArgs << "-global" << QStringLiteral( "isa-fdc.bootindexB=%1" ).arg( fd_boot );
 			}
 			else
 			{
@@ -8164,7 +8242,8 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						"file=%1,if=none,id=aqemu-cdrom,format=raw,media=cdrom,readonly=on" )
 						.arg( cd_path );
 					StorageArgs << "-device" << With_Bootindex(
-						QStringLiteral( "ide-cd,drive=aqemu-cdrom" ), cd_boot );
+						QStringLiteral( "ide-cd,drive=aqemu-cdrom" ) +
+						IDE_Slot_Suffix_For_Index( effective_machine, 2 ), cd_boot );
 				}
 				else
 				{
@@ -8191,7 +8270,8 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						"file=%1,if=none,id=aqemu-cdrom,format=raw,media=cdrom,readonly=on" )
 						.arg( cd_path );
 					const QString cd_dev = With_Bootindex(
-						QStringLiteral( "ide-cd,drive=aqemu-cdrom" ), cd_boot );
+						QStringLiteral( "ide-cd,drive=aqemu-cdrom" ) +
+						IDE_Slot_Suffix_For_Index( effective_machine, 2 ), cd_boot );
 					if( Build_QEMU_Args_for_Script_Mode )
 					{
 						StorageArgs << "-drive" << "\"" + drive + "\"";
@@ -8586,13 +8666,13 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					if( hdd_boot > 0 )
 					{
 						const QString hda_path = AQ_Normalize_File_Path( HDA.Get_File_Name() );
-						const QString hda_fmt =
-							hda_path.endsWith( QLatin1String( ".qcow2" ), Qt::CaseInsensitive )
-							? QStringLiteral( "qcow2" ) : QStringLiteral( "raw" );
-						const QString drive = QString( "file=%1,if=none,id=aqhd0,format=%2" )
-							.arg( hda_path, hda_fmt );
+						const QString hda_fmt = Probe_Drive_Format( hda_path, HDA.Get_Image_Format() );
+						QString drive = QString( "file=%1,if=none,id=aqhd0" ).arg( hda_path );
+						if( ! hda_fmt.isEmpty() )
+							drive += QStringLiteral( ",format=" ) + hda_fmt;
 						const QString hd_dev = With_Bootindex(
-							QStringLiteral( "ide-hd,drive=aqhd0" ), hdd_boot );
+							QStringLiteral( "ide-hd,drive=aqhd0" ) +
+							IDE_Slot_Suffix_For_Index( effective_machine, 0 ), hdd_boot );
 						if( Build_QEMU_Args_for_Script_Mode )
 						{
 							StorageArgs << "-drive" << "\"" + drive + "\"";
@@ -10767,7 +10847,19 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			spice_sys = Computer_Type;
 		if( ! AQ_QEMU_Has_SPICE( Get_Current_Emulator_Binary_Path( spice_sys ) ) )
 		{
-			Args << "-display" << QStringLiteral( "none" );
+			const bool vnc_ok = VNC &&
+				AQ_QEMU_Has_VNC( Get_Current_Emulator_Binary_Path( spice_sys ) );
+			if( vnc_ok )
+				Args << "-display" << QStringLiteral( "none" );
+			else
+			{
+				const QString native = AQ_QEMU_Pick_Native_Display(
+					Get_Current_Emulator_Binary_Path( spice_sys ) );
+				if( ! native.isEmpty() )
+					Args << "-display" << native;
+				else
+					Args << "-display" << QStringLiteral( "none" );
+			}
 		}
 		else
 		{
@@ -11507,14 +11599,24 @@ QStringList Virtual_Machine::Build_Native_Device_Args( VM_Native_Storage_Device 
 		{
 			QString none_drive = driveStr;
 			none_drive.replace( QLatin1String( "if=ide" ), QLatin1String( "if=none" ) );
+			Remove_Drive_Key( none_drive, QStringLiteral( "index" ) );
+			Remove_Drive_Key( none_drive, QStringLiteral( "bus" ) );
+			Remove_Drive_Key( none_drive, QStringLiteral( "unit" ) );
 			if( ! none_drive.contains( QLatin1String( "id=" ) ) )
 				none_drive += QLatin1String( ",id=" ) + vsname;
 			const QString drive_id = none_drive.contains( QLatin1String( "id=" ) + vsname )
 				? vsname
 				: vsname;
+			QString slot;
+			if( device.Use_Bus_Unit() )
+				slot = IDE_Slot_Suffix_For_Bus_Unit( device.Get_Bus(), device.Get_Unit() );
+			else if( device.Use_Index() )
+				slot = IDE_Slot_Suffix_For_Index( Machine_Type, device.Get_Index() );
+			else
+				slot = IDE_Slot_Suffix_For_Index( Machine_Type, optical ? 2 : 0 );
 			const QString dev = ( optical
 				? QStringLiteral( "ide-cd,drive=" )
-				: QStringLiteral( "ide-hd,drive=" ) ) + drive_id;
+				: QStringLiteral( "ide-hd,drive=" ) ) + drive_id + slot;
 			args << "-drive" << none_drive;
 			args << "-device" << With_Bootindex( dev, boot_idx );
 			return args;
@@ -12573,6 +12675,7 @@ bool Virtual_Machine::Start_impl()
 					AQWarning( "bool Virtual_Machine::Start()",
 					           QStringLiteral( "WSL has no %1. Starting the Windows QEMU %2 instead." )
 					               .arg( linux_qemu, bin_path ) );
+					Launch_Via_WSL = false;
 					goto start_bundled_qemu;
 				}
 				linux_qemu = found;
