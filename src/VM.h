@@ -651,6 +651,8 @@ class Virtual_Machine: public QObject
 		/** Launch this VM via wsl.exe + Linux QEMU (KVM) on Windows. */
 		bool Use_Launch_Via_WSL() const;
 		void Use_Launch_Via_WSL( bool use );
+		/** True when the current Start launched through WSL, even if that differs from the saved preference. */
+		bool This_Launch_Uses_WSL() const;
 
 		/** AMD GPU VFIO passthrough for Intel macOS Metal (native Linux only). */
 		bool Use_GPU_Passthrough() const;
@@ -1045,6 +1047,7 @@ class Virtual_Machine: public QObject
 		QString OpenCore_Boot_Path;
 		QString Mac_Recovery_Image_Path;
 		bool Launch_Via_WSL;
+		bool Launch_Via_WSL_Pref; // Saved preference; Start may override Launch_Via_WSL for this run.
 
 		bool GPU_Passthrough;
 		QString GPU_PCI_Address;

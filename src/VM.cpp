@@ -427,7 +427,8 @@ Virtual_Machine::Virtual_Machine( const Virtual_Machine &vm )
 	this->Apple_SMC_OSK = vm.Get_Apple_SMC_OSK();
 	this->OpenCore_Boot_Path = vm.Get_OpenCore_Boot_Path();
 	this->Mac_Recovery_Image_Path = vm.Get_Mac_Recovery_Image_Path();
-	this->Launch_Via_WSL = vm.Use_Launch_Via_WSL();
+	this->Launch_Via_WSL_Pref = vm.Launch_Via_WSL_Pref;
+	this->Launch_Via_WSL = vm.Launch_Via_WSL_Pref;
 	this->GPU_Passthrough = vm.Use_GPU_Passthrough();
 	this->GPU_PCI_Address = vm.Get_GPU_PCI_Address();
 	this->GPU_Audio_PCI_Address = vm.Get_GPU_Audio_PCI_Address();
@@ -735,6 +736,7 @@ void Virtual_Machine::Shared_Constructor()
 	OpenCore_Boot_Path = "";
 	Mac_Recovery_Image_Path = "";
 	Launch_Via_WSL = false;
+	Launch_Via_WSL_Pref = false;
 	GPU_Passthrough = false;
 	GPU_PCI_Address = "";
 	GPU_Audio_PCI_Address = "";
@@ -951,7 +953,7 @@ bool Virtual_Machine::operator==( const Virtual_Machine &vm ) const
 		this->Apple_SoC_Image_Paths == vm.Get_Apple_SoC_Image_Paths() &&
 		this->OpenCore_Boot_Path == vm.Get_OpenCore_Boot_Path() &&
 		this->Mac_Recovery_Image_Path == vm.Get_Mac_Recovery_Image_Path() &&
-		this->Launch_Via_WSL == vm.Use_Launch_Via_WSL() &&
+		this->Launch_Via_WSL_Pref == vm.Launch_Via_WSL_Pref &&
 		this->GPU_Passthrough == vm.Use_GPU_Passthrough() &&
 		this->GPU_PCI_Address == vm.Get_GPU_PCI_Address() &&
 		this->GPU_Audio_PCI_Address == vm.Get_GPU_Audio_PCI_Address() &&
@@ -1272,7 +1274,8 @@ Virtual_Machine &Virtual_Machine::operator=( const Virtual_Machine &vm )
 	Apple_SMC_OSK = vm.Get_Apple_SMC_OSK();
 	OpenCore_Boot_Path = vm.Get_OpenCore_Boot_Path();
 	Mac_Recovery_Image_Path = vm.Get_Mac_Recovery_Image_Path();
-	Launch_Via_WSL = vm.Use_Launch_Via_WSL();
+	Launch_Via_WSL_Pref = vm.Launch_Via_WSL_Pref;
+	Launch_Via_WSL = vm.Launch_Via_WSL_Pref;
 	GPU_Passthrough = vm.Use_GPU_Passthrough();
 	GPU_PCI_Address = vm.Get_GPU_PCI_Address();
 	GPU_Audio_PCI_Address = vm.Get_GPU_Audio_PCI_Address();
@@ -1463,7 +1466,7 @@ bool Virtual_Machine::Create_VM_File( const QString &file_name, bool template_mo
 	Dom_Element = New_Dom_Document.createElement( "Machine_Accelerator" );
 	VM_Element.appendChild( Dom_Element );
 	Dom_Text = New_Dom_Document.createTextNode(
-		VM::Accel_To_String( Machine_Accelerator, Launch_Via_WSL ) );
+		VM::Accel_To_String( Machine_Accelerator, Launch_Via_WSL_Pref ) );
 	Dom_Element.appendChild( Dom_Text );
 	
 	// Computer Type
@@ -3793,7 +3796,7 @@ bool Virtual_Machine::Create_VM_File( const QString &file_name, bool template_mo
 
 	Dom_Element = New_Dom_Document.createElement( "Launch_Via_WSL" );
 	VM_Element.appendChild( Dom_Element );
-	Dom_Text = New_Dom_Document.createTextNode( Launch_Via_WSL ? "true" : "false" );
+	Dom_Text = New_Dom_Document.createTextNode( Launch_Via_WSL_Pref ? "true" : "false" );
 	Dom_Element.appendChild( Dom_Text );
 
 	Dom_Element = New_Dom_Document.createElement( "GPU_Passthrough" );
@@ -5779,6 +5782,7 @@ bool Virtual_Machine::Load_VM( const QString &file_name )
 					Launch_Via_WSL = false;
 			}
 #endif
+			Launch_Via_WSL_Pref = Launch_Via_WSL;
 			GPU_Passthrough = ( Child_Element.firstChildElement( "GPU_Passthrough" ).text() == "true" );
 			GPU_PCI_Address = Child_Element.firstChildElement( "GPU_PCI_Address" ).text().trimmed();
 			GPU_Audio_PCI_Address = Child_Element.firstChildElement( "GPU_Audio_PCI_Address" ).text().trimmed();
@@ -6823,14 +6827,23 @@ static bool Display_Server_Available( bool launch_via_wsl, const QString &qemu_b
 	return spice ? AQ_QEMU_Has_SPICE( qemu_binary ) : AQ_QEMU_Has_VNC( qemu_binary );
 }
 
-// Classic IDE index 0 is primary master (-hda). index 2 is secondary master,
-// the slot -drive if=ide,index=2 used for the CD-ROM.
-static QString Classic_IDE_Device( const QString &kind, const QString &drive_id, int ide_index )
+// pc maps two IDE units per bus, so index 2 is secondary master.
+// q35 AHCI has one drive per SATA port, so index N is ide.N unit 0.
+static int Classic_IDE_Units_Per_Bus( const QString &machine )
+{
+	if( machine.contains( QLatin1String( "q35" ), Qt::CaseInsensitive ) )
+		return 1;
+	return 2;
+}
+
+static QString Classic_IDE_Device( const QString &kind, const QString &drive_id, int ide_index, int units_per_bus )
 {
 	if( ide_index < 0 )
 		ide_index = 0;
-	const int bus = ide_index / 2;
-	const int unit = ide_index % 2;
+	if( units_per_bus <= 0 )
+		units_per_bus = 2;
+	const int bus = ide_index / units_per_bus;
+	const int unit = ide_index % units_per_bus;
 	return QStringLiteral( "%1,drive=%2,bus=ide.%3,unit=%4" )
 		.arg( kind, drive_id )
 		.arg( bus )
@@ -8141,6 +8154,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	// CD-ROM
 	bool attach_cdrom = CD_ROM.Get_Enabled();
 	bool ide_index_2_used = false;
+	const int classic_ide_units = Classic_IDE_Units_Per_Bus( effective_machine );
 	const QString mac_recovery_norm = Intel_MacOS_Profile
 		? AQ_Normalize_File_Path( Mac_Recovery_Image_Path )
 		: QString();
@@ -8270,7 +8284,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						.arg( cd_path );
 					StorageArgs << "-device" << With_Bootindex(
 						Classic_IDE_Device( QStringLiteral( "ide-cd" ),
-							QStringLiteral( "aqemu-cdrom" ), 2 ), cd_boot );
+							QStringLiteral( "aqemu-cdrom" ), 2, classic_ide_units ), cd_boot );
 				}
 				else
 				{
@@ -8298,7 +8312,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						.arg( cd_path );
 					const QString cd_dev = With_Bootindex(
 						Classic_IDE_Device( QStringLiteral( "ide-cd" ),
-							QStringLiteral( "aqemu-cdrom" ), 2 ), cd_boot );
+							QStringLiteral( "aqemu-cdrom" ), 2, classic_ide_units ), cd_boot );
 					if( Build_QEMU_Args_for_Script_Mode )
 					{
 						StorageArgs << "-drive" << "\"" + drive + "\"";
@@ -8699,7 +8713,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 							drive += QStringLiteral( ",format=" ) + hda_fmt;
 						const QString hd_dev = With_Bootindex(
 							Classic_IDE_Device( QStringLiteral( "ide-hd" ),
-								QStringLiteral( "aqhd0" ), 0 ), hdd_boot );
+								QStringLiteral( "aqhd0" ), 0, classic_ide_units ), hdd_boot );
 						if( Build_QEMU_Args_for_Script_Mode )
 						{
 							StorageArgs << "-drive" << "\"" + drive + "\"";
@@ -11668,14 +11682,15 @@ QStringList Virtual_Machine::Build_Native_Device_Args( VM_Native_Storage_Device 
 			}
 			if( ! have_id )
 				kept << QStringLiteral( "id=" ) + drive_id;
+			const int ide_units = Classic_IDE_Units_Per_Bus( Machine_Type );
 			if( ide_index < 0 && bus_num >= 0 && unit_num >= 0 )
-				ide_index = bus_num * 2 + unit_num;
+				ide_index = bus_num * ide_units + unit_num;
 			if( ide_index < 0 )
 				ide_index = optical ? 2 : 0;
 			const QString none_drive = kept.join( QLatin1Char( ',' ) );
 			const QString dev = Classic_IDE_Device(
 				optical ? QStringLiteral( "ide-cd" ) : QStringLiteral( "ide-hd" ),
-				drive_id, ide_index );
+				drive_id, ide_index, ide_units );
 			args << "-drive" << none_drive;
 			args << "-device" << With_Bootindex( dev, boot_idx );
 			return args;
@@ -13050,6 +13065,7 @@ bool Virtual_Machine::Take_Start_Cancelled_By_User()
 bool Virtual_Machine::Start()
 {
 	Start_Cancelled_By_User = false;
+	Launch_Via_WSL = Launch_Via_WSL_Pref;
     if ( Start_impl() )
     {
         // VNC Password
@@ -13063,6 +13079,7 @@ bool Virtual_Machine::Start()
         return true;
     }
 
+	Launch_Via_WSL = Launch_Via_WSL_Pref;
     return false;
 }
 
@@ -15541,12 +15558,18 @@ void Virtual_Machine::Set_Mac_Recovery_Image_Path( const QString &path )
 
 bool Virtual_Machine::Use_Launch_Via_WSL() const
 {
-	return Launch_Via_WSL;
+	return Launch_Via_WSL_Pref;
 }
 
 void Virtual_Machine::Use_Launch_Via_WSL( bool use )
 {
+	Launch_Via_WSL_Pref = use;
 	Launch_Via_WSL = use;
+}
+
+bool Virtual_Machine::This_Launch_Uses_WSL() const
+{
+	return Launch_Via_WSL;
 }
 
 bool Virtual_Machine::Use_GPU_Passthrough() const
@@ -16253,6 +16276,7 @@ void Virtual_Machine::QEMU_Finished( int exitCode, QProcess::ExitStatus exitStat
 	emit QEMU_End();
 	
 	Start_Snapshot_Tag = "";
+	Launch_Via_WSL = Launch_Via_WSL_Pref;
 	Set_State( VM::VMS_Power_Off );
 
 	const bool failed = ( exitStatus == QProcess::CrashExit ) || ( exitCode != 0 );

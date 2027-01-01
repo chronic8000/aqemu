@@ -2362,10 +2362,13 @@ bool Update_Emulators_List()
 			{
 				const QString dir = Emulators_List[ex].Get_Path();
 				const QString name = Emulators_List[ex].Get_Name();
+				// Keep the guard set across the reload. A binary whose probe
+				// still fails stays absent from the device map, and clearing
+				// the guard here would rebuild that same incomplete emulator
+				// forever.
 				repairing_incomplete_emulator = true;
 				const bool rebuilt = ! dir.isEmpty() &&
 					AQ_Apply_QEMU_Dir_As_Default_Emulator( dir, name );
-				repairing_incomplete_emulator = false;
 				if( rebuilt )
 					return Update_Emulators_List();
 			}

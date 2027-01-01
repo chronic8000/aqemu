@@ -4576,7 +4576,7 @@ void Main_Window::Enter_Session_Mode( Virtual_Machine *vm )
 		? vm->Get_Embedded_VNC_Port()
 		: ( vm->Get_Embedded_Display_Port() + Settings.value( "First_VNC_Port", "5910" ).toString().toInt() );
 	QString backend = Settings.value( "Embedded_Display_Backend", "spice" ).toString();
-	if( ! vm->Use_Launch_Via_WSL() )
+	if( ! vm->This_Launch_Uses_WSL() )
 	{
 		QString bin = vm->Get_Current_Emulator_Binary_Path( vm->Get_Computer_Type() );
 		if( ! bin.isEmpty() && QFile::exists( bin ) &&
@@ -4607,7 +4607,7 @@ void Main_Window::Enter_Session_Mode_Preparing( Virtual_Machine *vm )
 	ui.Tool_Bar_VM_Control->setVisible( false );
 
 	QString backend = Settings.value( "Embedded_Display_Backend", "spice" ).toString();
-	if( ! vm->Use_Launch_Via_WSL() )
+	if( ! vm->This_Launch_Uses_WSL() )
 	{
 		QString bin = vm->Get_Current_Emulator_Binary_Path( vm->Get_Computer_Type() );
 		if( ! bin.isEmpty() && QFile::exists( bin ) &&
