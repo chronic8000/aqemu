@@ -826,6 +826,7 @@ class Virtual_Machine: public QObject
 		void QEMU_Started();
 		void QEMU_Finished( int exitCode, QProcess::ExitStatus exitStatus );
 		void Connect_Embedded_QMP();
+		void Unblock_Windows_Guest_Pipes();
 		void Firmware_Setup_Send_Esc();
 		void Force_Kill_QEMU();
 		void Force_Kill_QEMU_Hard();
@@ -1120,6 +1121,7 @@ class Virtual_Machine: public QObject
 		QString Guest_Agent_Socket;
 		QString Guest_Files_Socket;
 		int QMP_Connect_Attempts;
+		int Guest_Pipe_Unblock_Attempts;
 		class QMP_Client *QMP;
 		
 		// Additional Windows

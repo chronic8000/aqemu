@@ -70,6 +70,7 @@
 //GenerateHTMLInfo
 
 #include <QProcess>
+#include <QLocalSocket>
 #include "VM.h"
 #include "Guest_Agent.h"
 #include "Lab_150.h"
@@ -216,6 +217,7 @@ Virtual_Machine::Virtual_Machine( const Virtual_Machine &vm )
 	Guest_Files_Socket.clear();
 	QMP = nullptr;
 	QMP_Connect_Attempts = 0;
+	Guest_Pipe_Unblock_Attempts = 0;
 	
 	// Accel
 	Machine_Accelerator = vm.Get_Machine_Accelerator();
@@ -802,6 +804,7 @@ void Virtual_Machine::Shared_Constructor()
 	Guest_Files_Socket.clear();
 	QMP = nullptr;
 	QMP_Connect_Attempts = 0;
+	Guest_Pipe_Unblock_Attempts = 0;
 	
 	Template_Opts = Create_Template_Window::Template_Save_Default;
 	
@@ -11873,6 +11876,7 @@ bool Virtual_Machine::Start_impl()
 	Guest_Agent_Socket.clear();
 	Guest_Files_Socket.clear();
 	QMP_Connect_Attempts = 0;
+	Guest_Pipe_Unblock_Attempts = 0;
 	Embedded_Spice_Port = 0;
 	Embedded_VNC_Port = 0;
 
@@ -16279,7 +16283,64 @@ void Virtual_Machine::QEMU_Started()
 	if( Firmware_Setup_Need_Esc_Fallback && Firmware_Setup_Esc_Remaining > 0 )
 		QTimer::singleShot( 700, this, SLOT(Firmware_Setup_Send_Esc()) );
 
+#ifdef Q_OS_WIN
+	// Some Windows QEMU builds block in ConnectNamedPipe until a client
+	// opens the guest-agent pipe. That wait happens before -vnc is opened
+	// and before the SPICE handshake can finish. Connect both pipes now
+	// so startup can continue, then release them for the session channels.
+	Guest_Pipe_Unblock_Attempts = 0;
+	if( ! Guest_Agent_Socket.isEmpty() && ! Guest_Files_Socket.isEmpty() )
+		QTimer::singleShot( 50, this, SLOT(Unblock_Windows_Guest_Pipes()) );
+#endif
+
 	emit QEMU_Start();
+}
+
+static QString AQ_Local_Pipe_Name( const QString &qemu_path )
+{
+	const QString prefix = QStringLiteral( "\\\\.\\pipe\\" );
+	if( qemu_path.startsWith( prefix, Qt::CaseInsensitive ) )
+		return qemu_path.mid( prefix.size() );
+	return qemu_path;
+}
+
+static bool AQ_Connect_Local_Pipe( const QString &qemu_path )
+{
+	if( qemu_path.isEmpty() )
+		return false;
+	QLocalSocket sock;
+	sock.connectToServer( AQ_Local_Pipe_Name( qemu_path ) );
+	if( ! sock.waitForConnected( 150 ) )
+		return false;
+	sock.disconnectFromServer();
+	if( sock.state() != QLocalSocket::UnconnectedState )
+		sock.waitForDisconnected( 150 );
+	return true;
+}
+
+void Virtual_Machine::Unblock_Windows_Guest_Pipes()
+{
+#ifndef Q_OS_WIN
+	return;
+#else
+	if( State != VM::VMS_Running && State != VM::VMS_Pause )
+		return;
+	if( Guest_Agent_Socket.isEmpty() || Guest_Files_Socket.isEmpty() )
+		return;
+
+	++Guest_Pipe_Unblock_Attempts;
+	const bool agent_ok = AQ_Connect_Local_Pipe( Guest_Agent_Socket );
+	const bool files_ok = agent_ok && AQ_Connect_Local_Pipe( Guest_Files_Socket );
+	if( files_ok )
+	{
+		AQDebug( "Virtual_Machine::Unblock_Windows_Guest_Pipes()",
+		         QStringLiteral( "Released guest channel pipes after %1 attempt(s)" )
+		             .arg( Guest_Pipe_Unblock_Attempts ) );
+		return;
+	}
+	if( Guest_Pipe_Unblock_Attempts < 40 )
+		QTimer::singleShot( 100, this, SLOT(Unblock_Windows_Guest_Pipes()) );
+#endif
 }
 
 void Virtual_Machine::Firmware_Setup_Send_Esc()

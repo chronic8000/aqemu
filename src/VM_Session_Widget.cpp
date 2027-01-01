@@ -156,6 +156,7 @@ VM_Session_Widget::VM_Session_Widget( QWidget *parent )
 	, Toolbar_Show_Timer( new QTimer( this ) )
 	, Drive_Poll_Timer( new QTimer( this ) )
 	, Display_Connect_Timer( new QTimer( this ) )
+	, Spice_Fallback_Timer( new QTimer( this ) )
 	, Display_Connect_Attempts( 0 )
 	, Display_Connect_In_Progress( false )
 	, Fullscreen_Active( false )
@@ -197,6 +198,8 @@ VM_Session_Widget::VM_Session_Widget( QWidget *parent )
 
 	Display_Connect_Timer->setSingleShot( true );
 	connect( Display_Connect_Timer, SIGNAL(timeout()), this, SLOT(Try_Connect_Display()) );
+	Spice_Fallback_Timer->setSingleShot( true );
+	connect( Spice_Fallback_Timer, SIGNAL(timeout()), this, SLOT(On_Spice_Fallback_Timeout()) );
 
 	Toolbar_Hide_Timer->setSingleShot( true );
 	Toolbar_Hide_Timer->setInterval( kToolbarHideMs );
@@ -1077,13 +1080,13 @@ void VM_Session_Widget::Attach_VM( Virtual_Machine *vm, QMP_Client *qmp,
 	Update_Media_Actions();
 }
 
-bool VM_Session_Widget::Tcp_Port_Is_Open( const QString &host, int port ) const
+bool VM_Session_Widget::Tcp_Port_Is_Open( const QString &host, int port, int timeout_ms ) const
 {
 	if( port <= 0 )
 		return false;
 	QTcpSocket sock;
 	sock.connectToHost( host, static_cast<quint16>( port ) );
-	const bool ok = sock.waitForConnected( 200 );
+	const bool ok = sock.waitForConnected( qMax( 50, timeout_ms ) );
 	if( ok )
 		sock.disconnectFromHost();
 	return ok;
@@ -1168,6 +1171,8 @@ void VM_Session_Widget::Try_Connect_Display()
 	{
 		Stack->setCurrentWidget( Spice );
 		Spice->Connect_To( Host, Spice_Port );
+		// If SPICE has not painted and VNC is already listening, show VNC.
+		Spice_Fallback_Timer->start( 2000 );
 		return;
 	}
 
@@ -1200,6 +1205,7 @@ void VM_Session_Widget::Detach()
 {
 	Drive_Poll_Timer->stop();
 	Display_Connect_Timer->stop();
+	Spice_Fallback_Timer->stop();
 	Display_Connect_In_Progress = false;
 	Display_Connect_Attempts = 0;
 	Last_Drive_IO.clear();
@@ -1360,7 +1366,40 @@ void VM_Session_Widget::On_Display_Connected()
 {
 	Display_Connect_In_Progress = false;
 	Display_Connect_Attempts = 0;
+	Spice_Fallback_Timer->stop();
 	Placeholder->setText( tr( "Connected." ) );
+}
+
+void VM_Session_Widget::On_Spice_Fallback_Timeout()
+{
+#ifdef VNC_DISPLAY
+	if( Backend != "spice" || ! VM )
+		return;
+	if( Spice && Spice->Is_Connected() )
+		return;
+	if( VM->Get_State() != VM::VMS_Running && VM->Get_State() != VM::VMS_Pause )
+		return;
+	if( ! Vnc || Vnc_Port <= 0 )
+		return;
+	if( ! Tcp_Port_Is_Open( Host, Vnc_Port, 800 ) )
+	{
+		// VNC can open a moment after SPICE. Keep checking while the guest runs.
+		Spice_Fallback_Timer->start( 300 );
+		return;
+	}
+
+	AQWarning( "VM_Session_Widget",
+	           QString( "SPICE did not paint — falling back to VNC :%1" ).arg( Vnc_Port ) );
+	if( Spice )
+		Spice->Disconnect();
+	Backend = "vnc";
+	Display_Connect_Attempts = 0;
+	Placeholder->setText( tr( "Falling back to VNC display…" ) );
+	Stack->setCurrentWidget( Placeholder );
+	Schedule_Display_Connect( 200 );
+#else
+	return;
+#endif
 }
 
 void VM_Session_Widget::On_Display_Disconnected()
@@ -1387,8 +1426,31 @@ void VM_Session_Widget::On_Display_Error( const QString &msg )
 {
 	AQWarning( "VM_Session_Widget", msg );
 
+	const bool handshake_timeout = msg.contains( QLatin1String( "handshake timed out" ), Qt::CaseInsensitive );
+	const bool spice_link_error = msg.contains( QLatin1String( "channel error" ), Qt::CaseInsensitive ) ||
+	                              msg.contains( QLatin1String( "link" ), Qt::CaseInsensitive );
+
+#ifdef VNC_DISPLAY
+	// A hung or failed SPICE link will not recover by retrying the same port.
+	// The embedded launch also opens VNC, so show that framebuffer instead.
+	if( ( handshake_timeout || spice_link_error ) && Backend == "spice" && Vnc && Vnc_Port > 0 )
+	{
+		AQWarning( "VM_Session_Widget",
+		           QString( "SPICE failed (%1) — falling back to VNC :%2" )
+		               .arg( msg ).arg( Vnc_Port ) );
+		if( Spice )
+			Spice->Disconnect();
+		Backend = "vnc";
+		Display_Connect_Attempts = 0;
+		Placeholder->setText( tr( "Falling back to VNC display…" ) );
+		Stack->setCurrentWidget( Placeholder );
+		Schedule_Display_Connect( 300 );
+		return;
+	}
+#endif
+
 	// Retry SPICE — QEMU often accepts TCP before the SPICE handshake is ready.
-	if( Backend == "spice" && Spice_Port > 0 && Spice && Spice->Spice_Available()
+	if( ! handshake_timeout && Backend == "spice" && Spice_Port > 0 && Spice && Spice->Spice_Available()
 	    && Display_Connect_Attempts < 12 )
 	{
 		++Display_Connect_Attempts;
