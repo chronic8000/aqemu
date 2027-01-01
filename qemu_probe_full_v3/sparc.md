@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `sparc`
 
 - **Architecture Target:** `sparc`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-sparc.exe`
-- **Probed At:** 2027-01-01T16:29:59.845706
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-sparc.exe`
+- **Probed At:** 2027-01-01T18:22:56.698521
 - **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.

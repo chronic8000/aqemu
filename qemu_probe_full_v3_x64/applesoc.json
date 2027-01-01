@@ -1,7 +1,7 @@
 {
   "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_win\\qemu-system-applesoc.exe",
   "architecture": "applesoc",
-  "probed_at": "2027-01-01T16:29:07.042001",
+  "probed_at": "2027-01-01T18:34:18.078476",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",

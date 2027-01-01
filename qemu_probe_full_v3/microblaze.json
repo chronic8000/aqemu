@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-microblaze.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-microblaze.exe",
   "architecture": "microblaze",
-  "probed_at": "2027-01-01T16:29:51.711020",
+  "probed_at": "2027-01-01T18:22:45.784330",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

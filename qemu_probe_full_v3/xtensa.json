@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-xtensa.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-xtensa.exe",
   "architecture": "xtensa",
-  "probed_at": "2027-01-01T16:30:02.298034",
+  "probed_at": "2027-01-01T18:23:00.051524",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",

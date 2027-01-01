@@ -733,14 +733,11 @@ IF( AQEMU_BUNDLE_QEMU )
 		ELSE()
 			MESSAGE( WARNING "AQEMU_BUNDLE_QEMU: no share/bios-256k.bin under ${AQEMU_QEMU_PREFIX} — embedded VMs will fail to start" )
 		ENDIF()
-		# Also copy runtime DLLs required by the full feature set (slirp/user net, usb, …)
-		SET( _qemu_dll_globs
-			"${_qemu_bin_dir}/libslirp*.dll"
-			"${_qemu_bin_dir}/libusb*.dll"
-			"${_qemu_bin_dir}/libusbredir*.dll"
-		)
-		FILE( GLOB _qemu_dlls ${_qemu_dll_globs} )
-		# MSYS2 install leaves runtime DLLs under /clangarm64/bin, /ucrt64/bin, or /mingw64/bin.
+		# Copy the QEMU prefix runtime DLLs after the SPICE copy. A vendor
+		# Windows QEMU fails with STATUS_ENTRYPOINT_NOT_FOUND if MSYS2 replaces
+		# its glib, pixman, or libstdc++ beside aqemu.exe.
+		FILE( GLOB _qemu_dlls "${_qemu_bin_dir}/*.dll" )
+		# MSYS2 fills only names the QEMU prefix does not already provide.
 		IF( WIN32 )
 			aqemu_msys_bin_dirs( _msys_bins )
 			FOREACH( _cand_msys ${_msys_bins} )
@@ -750,7 +747,12 @@ IF( AQEMU_BUNDLE_QEMU )
 						"${_cand_msys}/libusb-1.0*.dll"
 						"${_cand_msys}/libusbredir*.dll"
 					)
-					LIST( APPEND _qemu_dlls ${_msys_dlls} )
+					FOREACH( _msys_dll ${_msys_dlls} )
+						GET_FILENAME_COMPONENT( _msys_dll_name "${_msys_dll}" NAME )
+						IF( NOT EXISTS "${_qemu_bin_dir}/${_msys_dll_name}" )
+							LIST( APPEND _qemu_dlls "${_msys_dll}" )
+						ENDIF()
+					ENDFOREACH()
 				ENDIF()
 			ENDFOREACH()
 		ENDIF()

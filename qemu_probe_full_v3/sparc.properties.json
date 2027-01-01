@@ -47,6 +47,8 @@
     "tls-creds-anon": "tls-creds-anon options:\n  dir=<string>\n  endpoint=<QCryptoTLSCredsEndpoint>\n  priority=<string>\n  verify-peer=<bool>\n",
     "tls-cipher-suites": "tls-cipher-suites options:\n  dir=<string>\n  endpoint=<QCryptoTLSCredsEndpoint>\n  priority=<string>\n  verify-peer=<bool>\n",
     "tls-creds-psk": "tls-creds-psk options:\n  dir=<string>\n  endpoint=<QCryptoTLSCredsEndpoint>\n  priority=<string>\n  username=<string>\n  verify-peer=<bool>\n",
-    "tls-creds-x509": "tls-creds-x509 options:\n  dir=<string>\n  endpoint=<QCryptoTLSCredsEndpoint>\n  passwordid=<string>\n  priority=<string>\n  sanity-check=<bool>\n  verify-peer=<bool>\n"
+    "tls-creds-x509": "tls-creds-x509 options:\n  dir=<string>\n  endpoint=<QCryptoTLSCredsEndpoint>\n  passwordid=<string>\n  priority=<string>\n  sanity-check=<bool>\n  verify-peer=<bool>\n",
+    "monitor-qmp": "monitor-qmp options:\n  chardev=<string>\n  close-action=<MonitorQMPCloseAction>\n  pretty=<bool>\n",
+    "monitor-hmp": "monitor-hmp options:\n  chardev=<string>\n  readline=<bool>\n"
   }
 }

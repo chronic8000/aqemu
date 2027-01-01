@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-hppa.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-hppa.exe",
   "architecture": "hppa",
-  "probed_at": "2027-01-01T16:29:49.431401",
+  "probed_at": "2027-01-01T18:22:42.795737",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

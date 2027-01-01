@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `reims3d`
 
 - **Architecture Target:** `reims3d`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-reims3d.exe`
-- **Probed At:** 2027-01-01T16:29:55.870860
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-reims3d.exe`
+- **Probed At:** 2027-01-01T18:22:51.302852
 - **Fallback Machine Used for Context:** `q35`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.

@@ -2,7 +2,7 @@
 
 - **Architecture Target:** `reimsvgpu`
 - **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_win\qemu-system-reimsvgpu.exe`
-- **Probed At:** 2027-01-01T16:29:22.258328
+- **Probed At:** 2027-01-01T18:35:14.747498
 - **Fallback Machine Used for Context:** `q35`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.

@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-avr.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-avr.exe",
   "architecture": "avr",
-  "probed_at": "2027-01-01T16:29:48.625079",
+  "probed_at": "2027-01-01T18:22:41.637281",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

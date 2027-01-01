@@ -1,7 +1,7 @@
 {
   "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_win\\qemu-system-rx.exe",
   "architecture": "rx",
-  "probed_at": "2027-01-01T16:29:24.393342",
+  "probed_at": "2027-01-01T18:35:25.580279",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",
@@ -17,8 +17,8 @@
     "Misc devices:",
     "name \"guest-loader\", desc \"Guest Loader\"",
     "name \"loader\", desc \"Generic Loader\"",
-    "name \"uefi-vars-sysbus\", bus System",
-    "name \"uefi-vars-x64\", bus System",
+    "name \"uefi-vars-sysbus\", bus System, secure",
+    "name \"uefi-vars-x64\", bus System, secure",
     "Uncategorized devices:",
     "name \"r5f562n7-mcu\"",
     "name \"r5f562n8-mcu\""
@@ -34,16 +34,16 @@
     "dgram",
     "hubport",
     "tap",
-    "passt",
     "user"
   ],
   "drive_formats": [
-    "Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat",
-    "Supported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat"
+    "Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat",
+    "Supported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat"
   ],
   "chardev_backends": [
     "Available chardev backend types: ",
     "  file",
+    "  spicevmc",
     "  pipe",
     "  console",
     "  msmouse",
@@ -58,6 +58,8 @@
     "  socket",
     "  serial",
     "  dbus",
+    "  spiceport",
+    "  braille",
     "  ringbuf",
     "  udp",
     "  mux"
@@ -65,8 +67,11 @@
   "display_backends": [
     "Available display backend types:",
     "none",
+    "gtk",
+    "sdl",
     "egl-headless",
     "curses",
+    "spice-app",
     "dbus",
     "Some display backends support suboptions, which can be set with",
     "   -display backend,option=value,option=value...",
@@ -77,6 +82,9 @@
     "none",
     "dbus",
     "dsound",
+    "jack",
+    "sdl",
+    "spice",
     "wav"
   ],
   "object_types": [
@@ -99,6 +107,8 @@
     "  iothread",
     "  main-loop",
     "  memory-backend-ram",
+    "  monitor-hmp",
+    "  monitor-qmp",
     "  qtest",
     "  rng-builtin",
     "  rng-egd",
@@ -112,13 +122,13 @@
   "raw": {
     "machines": "Supported machines are:\ngdbsim-r5f562n7      gdb simulator (R5F562N7 MCU and external RAM)\ngdbsim-r5f562n8      gdb simulator (R5F562N8 MCU and external RAM)\nnone                 empty machine\n",
     "cpus": "Available CPUs:\n  rx62n\n",
-    "devices": "\nMisc devices:\nname \"guest-loader\", desc \"Guest Loader\"\nname \"loader\", desc \"Generic Loader\"\nname \"uefi-vars-sysbus\", bus System\nname \"uefi-vars-x64\", bus System\n\nUncategorized devices:\nname \"r5f562n7-mcu\"\nname \"r5f562n8-mcu\"\n",
+    "devices": "\nMisc devices:\nname \"guest-loader\", desc \"Guest Loader\"\nname \"loader\", desc \"Generic Loader\"\nname \"uefi-vars-sysbus\", bus System, secure\nname \"uefi-vars-x64\", bus System, secure\n\nUncategorized devices:\nname \"r5f562n7-mcu\"\nname \"r5f562n8-mcu\"\n",
     "accelerators": "Accelerators supported in QEMU binary:\ntcg\n",
-    "netdev": "Available netdev backend types:\nsocket\nstream\ndgram\nhubport\ntap\npasst\nuser\n",
-    "drive_formats": "Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat\nSupported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat\n",
-    "chardev_backends": "Available chardev backend types: \n  file\n  pipe\n  console\n  msmouse\n  testdev\n  wctablet\n  hub\n  qemu-vdagent\n  null\n  stdio\n  vc\n  memory\n  socket\n  serial\n  dbus\n  ringbuf\n  udp\n  mux\n",
-    "display": "Available display backend types:\nnone\negl-headless\ncurses\ndbus\n\nSome display backends support suboptions, which can be set with\n   -display backend,option=value,option=value...\nFor a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation.\n",
-    "audio": "Available audio drivers:\nnone\ndbus\ndsound\nwav\n",
-    "objects": "List of user creatable objects:\n  authz-list\n  authz-list-file\n  authz-simple\n  colo-compare\n  cryptodev-backend\n  cryptodev-backend-builtin\n  dbus-display\n  dbus-vmstate\n  filter-buffer\n  filter-dump\n  filter-mirror\n  filter-redirector\n  filter-replay\n  filter-rewriter\n  input-barrier\n  iothread\n  main-loop\n  memory-backend-ram\n  qtest\n  rng-builtin\n  rng-egd\n  secret\n  throttle-group\n  tls-cipher-suites\n  tls-creds-anon\n  tls-creds-psk\n  tls-creds-x509\n"
+    "netdev": "Available netdev backend types:\nsocket\nstream\ndgram\nhubport\ntap\nuser\n",
+    "drive_formats": "Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat\nSupported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat\n",
+    "chardev_backends": "Available chardev backend types: \n  file\n  spicevmc\n  pipe\n  console\n  msmouse\n  testdev\n  wctablet\n  hub\n  qemu-vdagent\n  null\n  stdio\n  vc\n  memory\n  socket\n  serial\n  dbus\n  spiceport\n  braille\n  ringbuf\n  udp\n  mux\n",
+    "display": "Available display backend types:\nnone\ngtk\nsdl\negl-headless\ncurses\nspice-app\ndbus\n\nSome display backends support suboptions, which can be set with\n   -display backend,option=value,option=value...\nFor a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation.\n",
+    "audio": "Available audio drivers:\nnone\ndbus\ndsound\njack\nsdl\nspice\nwav\n",
+    "objects": "List of user creatable objects:\n  authz-list\n  authz-list-file\n  authz-simple\n  colo-compare\n  cryptodev-backend\n  cryptodev-backend-builtin\n  dbus-display\n  dbus-vmstate\n  filter-buffer\n  filter-dump\n  filter-mirror\n  filter-redirector\n  filter-replay\n  filter-rewriter\n  input-barrier\n  iothread\n  main-loop\n  memory-backend-ram\n  monitor-hmp\n  monitor-qmp\n  qtest\n  rng-builtin\n  rng-egd\n  secret\n  throttle-group\n  tls-cipher-suites\n  tls-creds-anon\n  tls-creds-psk\n  tls-creds-x509\n"
   }
 }

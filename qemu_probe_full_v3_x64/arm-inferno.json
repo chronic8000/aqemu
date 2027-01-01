@@ -1,7 +1,7 @@
 {
   "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_win\\qemu-system-arm-inferno.exe",
   "architecture": "arm-inferno",
-  "probed_at": "2027-01-01T16:29:08.988355",
+  "probed_at": "2027-01-01T18:34:20.848634",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",

@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-m68k.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-m68k.exe",
   "architecture": "m68k",
-  "probed_at": "2027-01-01T16:29:51.329350",
+  "probed_at": "2027-01-01T18:22:45.259778",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",
@@ -17,7 +17,6 @@
     "virt-11.1            QEMU 11.1 M68K Virtual Machine",
     "virt                 QEMU 11.2 M68K Virtual Machine (alias of virt-11.2)",
     "virt-11.2            QEMU 11.2 M68K Virtual Machine",
-    "virt-6.0             QEMU 6.0 M68K Virtual Machine (deprecated)",
     "virt-6.1             QEMU 6.1 M68K Virtual Machine (deprecated)",
     "virt-6.2             QEMU 6.2 M68K Virtual Machine (deprecated)",
     "virt-7.0             QEMU 7.0 M68K Virtual Machine (deprecated)",
@@ -26,7 +25,7 @@
     "virt-8.0             QEMU 8.0 M68K Virtual Machine (deprecated)",
     "virt-8.1             QEMU 8.1 M68K Virtual Machine (deprecated)",
     "virt-8.2             QEMU 8.2 M68K Virtual Machine (deprecated)",
-    "virt-9.0             QEMU 9.0 M68K Virtual Machine",
+    "virt-9.0             QEMU 9.0 M68K Virtual Machine (deprecated)",
     "virt-9.1             QEMU 9.1 M68K Virtual Machine",
     "virt-9.2             QEMU 9.2 M68K Virtual Machine"
   ],
@@ -172,7 +171,7 @@
     "  tls-creds-x509"
   ],
   "raw": {
-    "machines": "Supported machines are:\nan5206               Arnewsh 5206\nmcf5208evb           MCF5208EVB (default)\nnext-cube            NeXT Cube (deprecated)\nnone                 empty machine\nq800                 Macintosh Quadra 800\nvirt-10.0            QEMU 10.0 M68K Virtual Machine\nvirt-10.1            QEMU 10.1 M68K Virtual Machine\nvirt-10.2            QEMU 10.2 M68K Virtual Machine\nvirt-11.0            QEMU 11.0 M68K Virtual Machine\nvirt-11.1            QEMU 11.1 M68K Virtual Machine\nvirt                 QEMU 11.2 M68K Virtual Machine (alias of virt-11.2)\nvirt-11.2            QEMU 11.2 M68K Virtual Machine\nvirt-6.0             QEMU 6.0 M68K Virtual Machine (deprecated)\nvirt-6.1             QEMU 6.1 M68K Virtual Machine (deprecated)\nvirt-6.2             QEMU 6.2 M68K Virtual Machine (deprecated)\nvirt-7.0             QEMU 7.0 M68K Virtual Machine (deprecated)\nvirt-7.1             QEMU 7.1 M68K Virtual Machine (deprecated)\nvirt-7.2             QEMU 7.2 M68K Virtual Machine (deprecated)\nvirt-8.0             QEMU 8.0 M68K Virtual Machine (deprecated)\nvirt-8.1             QEMU 8.1 M68K Virtual Machine (deprecated)\nvirt-8.2             QEMU 8.2 M68K Virtual Machine (deprecated)\nvirt-9.0             QEMU 9.0 M68K Virtual Machine\nvirt-9.1             QEMU 9.1 M68K Virtual Machine\nvirt-9.2             QEMU 9.2 M68K Virtual Machine\n",
+    "machines": "Supported machines are:\nan5206               Arnewsh 5206\nmcf5208evb           MCF5208EVB (default)\nnext-cube            NeXT Cube (deprecated)\nnone                 empty machine\nq800                 Macintosh Quadra 800\nvirt-10.0            QEMU 10.0 M68K Virtual Machine\nvirt-10.1            QEMU 10.1 M68K Virtual Machine\nvirt-10.2            QEMU 10.2 M68K Virtual Machine\nvirt-11.0            QEMU 11.0 M68K Virtual Machine\nvirt-11.1            QEMU 11.1 M68K Virtual Machine\nvirt                 QEMU 11.2 M68K Virtual Machine (alias of virt-11.2)\nvirt-11.2            QEMU 11.2 M68K Virtual Machine\nvirt-6.1             QEMU 6.1 M68K Virtual Machine (deprecated)\nvirt-6.2             QEMU 6.2 M68K Virtual Machine (deprecated)\nvirt-7.0             QEMU 7.0 M68K Virtual Machine (deprecated)\nvirt-7.1             QEMU 7.1 M68K Virtual Machine (deprecated)\nvirt-7.2             QEMU 7.2 M68K Virtual Machine (deprecated)\nvirt-8.0             QEMU 8.0 M68K Virtual Machine (deprecated)\nvirt-8.1             QEMU 8.1 M68K Virtual Machine (deprecated)\nvirt-8.2             QEMU 8.2 M68K Virtual Machine (deprecated)\nvirt-9.0             QEMU 9.0 M68K Virtual Machine (deprecated)\nvirt-9.1             QEMU 9.1 M68K Virtual Machine\nvirt-9.2             QEMU 9.2 M68K Virtual Machine\n",
     "cpus": "Available CPUs:\n  any\n  cfv4e\n  m5206\n  m5208\n  m68000\n  m68010\n  m68020\n  m68030\n  m68040\n  m68060\n",
     "devices": "\nStorage devices:\nname \"scsi-cd\", bus SCSI, desc \"virtual SCSI CD-ROM\", secure\nname \"scsi-hd\", bus SCSI, desc \"virtual SCSI disk\", secure\nname \"swim-drive\", bus swim-bus, desc \"virtual SWIM drive\"\nname \"virtio-blk-device\", bus virtio-bus, alias \"virtio-blk\", secure\nname \"virtio-scsi-device\", bus virtio-bus, alias \"virtio-scsi\", secure\n\nNetwork devices:\nname \"virtio-net-device\", bus virtio-bus, alias \"virtio-net\", secure\n\nInput devices:\nname \"adb-keyboard\", bus apple-desktop-bus\nname \"adb-mouse\", bus apple-desktop-bus\nname \"virtconsole\", bus virtio-serial-bus, secure\nname \"virtio-keyboard-device\", bus virtio-bus, alias \"virtio-keyboard\", secure\nname \"virtio-mouse-device\", bus virtio-bus, alias \"virtio-mouse\", secure\nname \"virtio-multitouch-device\", bus virtio-bus, secure\nname \"virtio-serial-device\", bus virtio-bus, alias \"virtio-serial\", secure\nname \"virtio-tablet-device\", bus virtio-bus, alias \"virtio-tablet\", secure\nname \"virtserialport\", bus virtio-serial-bus, secure\n\nDisplay devices:\nname \"nubus-macfb\", bus nubus-bus, desc \"Nubus Macintosh framebuffer\"\nname \"virtio-gpu-device\", bus virtio-bus, alias \"virtio-gpu\", secure\nname \"virtio-gpu-gl-device\", bus virtio-bus, alias \"virtio-gpu-gl\"\n\nSound devices:\nname \"virtio-sound-device\", bus virtio-bus, alias \"virtio-sound\", secure\n\nMisc devices:\nname \"loader\", desc \"Generic Loader\"\nname \"uefi-vars-sysbus\", bus System, secure\nname \"uefi-vars-x64\", bus System, secure\nname \"virtio-balloon-device\", bus virtio-bus, alias \"virtio-balloon\", secure\nname \"virtio-crypto-device\", bus virtio-bus\nname \"virtio-rng-device\", bus virtio-bus, alias \"virtio-rng\", secure\nname \"virtio-rtc-device\", bus virtio-bus, secure\n\nUncategorized devices:\nname \"nubus-virtio-mmio\", bus nubus-bus\n",
     "accelerators": "Accelerators supported in QEMU binary:\ntcg\n",

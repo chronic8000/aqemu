@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-sh4eb.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-sh4eb.exe",
   "architecture": "sh4eb",
-  "probed_at": "2027-01-01T16:29:59.473662",
+  "probed_at": "2027-01-01T18:22:56.126598",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

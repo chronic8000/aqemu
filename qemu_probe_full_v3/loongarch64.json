@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-loongarch64.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-loongarch64.exe",
   "architecture": "loongarch64",
-  "probed_at": "2027-01-01T16:29:50.935395",
+  "probed_at": "2027-01-01T18:22:44.736241",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",

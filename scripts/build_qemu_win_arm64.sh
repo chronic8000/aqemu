@@ -20,9 +20,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$(cd "$(dirname "$0")" && pwd)/msys_prefix.sh"
 MSYS_ROOT="$(aqemu_resolve_msys_root)"
 QEMU_QUALCOMM_URL="https://github.com/qualcomm/qemu.git"
-# Pin the Qualcomm tree used by the Windows ARM64 QEMU already on this branch.
-# Override with AQEMU_QEMU_QUALCOMM_REF only when intentionally moving the pin.
-QEMU_QUALCOMM_REF="${AQEMU_QEMU_QUALCOMM_REF:-20c0565dea3cafee2ac9f1e9e28b4ee2b1df7746}"
+# Latest qualcomm/qemu master confirmed 2027-01-01: 096b0687, VERSION 11.2.50.
+# Qualcomm publishes source, not Windows ARM64 binaries. Override with
+# AQEMU_QEMU_QUALCOMM_REF only when intentionally moving the pin.
+QEMU_QUALCOMM_REF="${AQEMU_QEMU_QUALCOMM_REF:-096b0687e608d8b29fb16768af27c46bb4a44da1}"
 QEMU_SRC="${AQEMU_QEMU_SRC:-${ROOT}/third_party/qemu-qualcomm}"
 TARGET_ARG="${1:-all}"
 PREFIX="${2:-${ROOT}/third_party/qemu-install-arm64}"
@@ -125,26 +126,45 @@ for dep in "${QEMU_BUILD_DEPS[@]}"; do
   fi
 done
 
-if [[ ! -f "${QEMU_SRC}/configure" && ! -f "${QEMU_SRC}/meson.build" ]]; then
-  if [[ "${QEMU_SRC}" == "${ROOT}/third_party/qemu-qualcomm" ]]; then
-    echo "Qualcomm QEMU sources missing. Fetching ${QEMU_QUALCOMM_URL} at ${QEMU_QUALCOMM_REF} -> ${QEMU_SRC}"
-    mkdir -p "${QEMU_SRC}"
-    # A failed fetch or checkout leaves this directory behind. Reuse the repo
-    # and remote so the next run can fetch again instead of stopping on origin.
-    if [[ ! -d "${QEMU_SRC}/.git" ]]; then
-      git -C "${QEMU_SRC}" init
-    fi
-    if git -C "${QEMU_SRC}" remote get-url origin >/dev/null 2>&1; then
-      git -C "${QEMU_SRC}" remote set-url origin "${QEMU_QUALCOMM_URL}"
-    else
-      git -C "${QEMU_SRC}" remote add origin "${QEMU_QUALCOMM_URL}"
-    fi
-    git -C "${QEMU_SRC}" fetch --depth 1 origin "${QEMU_QUALCOMM_REF}"
-    git -C "${QEMU_SRC}" checkout --detach FETCH_HEAD
-  else
-    echo "QEMU sources missing. Running: git submodule update --init --depth 1 third_party/qemu"
-    git -C "${ROOT}" submodule update --init --depth 1 third_party/qemu
+ensure_qualcomm_checkout() {
+  echo "Fetching Qualcomm QEMU ${QEMU_QUALCOMM_URL} at ${QEMU_QUALCOMM_REF} -> ${QEMU_SRC}"
+  mkdir -p "${QEMU_SRC}"
+  # A failed fetch or checkout leaves this directory behind. Reuse the repo
+  # and remote so the next run can fetch again instead of stopping on origin.
+  if [[ ! -d "${QEMU_SRC}/.git" ]]; then
+    git -C "${QEMU_SRC}" init
   fi
+  if git -C "${QEMU_SRC}" remote get-url origin >/dev/null 2>&1; then
+    git -C "${QEMU_SRC}" remote set-url origin "${QEMU_QUALCOMM_URL}"
+  else
+    git -C "${QEMU_SRC}" remote add origin "${QEMU_QUALCOMM_URL}"
+  fi
+  git -C "${QEMU_SRC}" fetch --depth 1 origin "${QEMU_QUALCOMM_REF}"
+  # Windows checkouts can fail on optional skill symlinks even after HEAD moves.
+  if ! git -C "${QEMU_SRC}" checkout --detach --force FETCH_HEAD; then
+    actual_ref="$(git -C "${QEMU_SRC}" rev-parse HEAD 2>/dev/null || true)"
+    if [[ "${actual_ref}" != "${QEMU_QUALCOMM_REF}" ]]; then
+      echo "ERROR: Qualcomm checkout failed; HEAD is ${actual_ref:-missing}" >&2
+      return 1
+    fi
+    echo "WARN: Qualcomm checkout reported symlink errors; HEAD is ${actual_ref}"
+  fi
+  if [[ -f "${QEMU_SRC}/.gitmodules" ]]; then
+    git -C "${QEMU_SRC}" submodule update --init --depth 1
+  fi
+}
+
+if [[ "${QEMU_SRC}" == "${ROOT}/third_party/qemu-qualcomm" ]]; then
+  current_ref=""
+  if [[ -d "${QEMU_SRC}/.git" ]]; then
+    current_ref="$(git -C "${QEMU_SRC}" rev-parse HEAD 2>/dev/null || true)"
+  fi
+  if [[ "${current_ref}" != "${QEMU_QUALCOMM_REF}" || ! -f "${QEMU_SRC}/configure" ]]; then
+    ensure_qualcomm_checkout
+  fi
+elif [[ ! -f "${QEMU_SRC}/configure" && ! -f "${QEMU_SRC}/meson.build" ]]; then
+  echo "QEMU sources missing. Running: git submodule update --init --depth 1 third_party/qemu"
+  git -C "${ROOT}" submodule update --init --depth 1 third_party/qemu
 fi
 
 # Ensure diff is on PATH for Meson

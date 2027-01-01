@@ -1,7 +1,7 @@
 {
   "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_win\\qemu-system-reimsvgpu.exe",
   "architecture": "reimsvgpu",
-  "probed_at": "2027-01-01T16:29:22.258328",
+  "probed_at": "2027-01-01T18:35:14.747498",
   "fallback_machine": "q35",
   "machines": [
     "Supported machines are:",

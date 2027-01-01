@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `ppc64`
 
 - **Architecture Target:** `ppc64`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-ppc64.exe`
-- **Probed At:** 2027-01-01T16:29:54.824602
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-ppc64.exe`
+- **Probed At:** 2027-01-01T18:22:49.775024
 - **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -35,7 +35,6 @@ pseries-11.0         pSeries Logical Partition (PAPR compliant) (secure)
 pseries-11.1         pSeries Logical Partition (PAPR compliant) (secure)
 pseries              pSeries Logical Partition (PAPR compliant) (alias of pseries-11.2)
 pseries-11.2         pSeries Logical Partition (PAPR compliant) (default) (secure)
-pseries-6.0          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
 pseries-6.1          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
 pseries-6.2          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
 pseries-7.0          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
@@ -44,13 +43,13 @@ pseries-7.2          pSeries Logical Partition (PAPR compliant) (deprecated) (se
 pseries-8.0          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
 pseries-8.1          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
 pseries-8.2          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
-pseries-9.0          pSeries Logical Partition (PAPR compliant) (secure)
+pseries-9.0          pSeries Logical Partition (PAPR compliant) (deprecated) (secure)
 pseries-9.1          pSeries Logical Partition (PAPR compliant) (secure)
 pseries-9.2          pSeries Logical Partition (PAPR compliant) (secure)
 sam460ex             aCube Sam460ex
 virtex-ml507         Xilinx Virtex ML507 reference design
 ```
-Total items listed: 39
+Total items listed: 38
 
 ## 2. Supported CPUs (`-cpu help`)
 

@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-tricore.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-tricore.exe",
   "architecture": "tricore",
-  "probed_at": "2027-01-01T16:30:00.849338",
+  "probed_at": "2027-01-01T18:22:58.037198",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

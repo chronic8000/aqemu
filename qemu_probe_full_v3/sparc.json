@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-sparc.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-sparc.exe",
   "architecture": "sparc",
-  "probed_at": "2027-01-01T16:29:59.845706",
+  "probed_at": "2027-01-01T18:22:56.698521",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

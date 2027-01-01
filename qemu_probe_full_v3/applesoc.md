@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `applesoc`
 
 - **Architecture Target:** `applesoc`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-applesoc.exe`
-- **Probed At:** 2027-01-01T16:29:46.391497
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-applesoc.exe`
+- **Probed At:** 2027-01-01T18:22:38.830429
 - **Fallback Machine Used for Context:** `virt`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -614,13 +614,9 @@ Total items listed: 8
 ## 8. Audio Drivers (`-audiodev help`)
 
 ```text
-Available audio drivers:
-none
-dbus
-dsound
-wav
+[timeout] qemu-system-applesoc.exe -audiodev help
 ```
-Total items listed: 5
+Total items listed: 1
 
 ## 9. Accelerators (`-accel help`)
 

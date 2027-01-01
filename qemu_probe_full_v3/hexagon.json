@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-hexagon.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-hexagon.exe",
   "architecture": "hexagon",
-  "probed_at": "2027-01-01T16:29:49.015303",
+  "probed_at": "2027-01-01T18:22:42.263628",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",

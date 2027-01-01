@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-x86_64-reims.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-x86_64-reims.exe",
   "architecture": "x86_64-reims",
-  "probed_at": "2027-01-01T16:30:01.367874",
+  "probed_at": "2027-01-01T18:22:58.738047",
   "fallback_machine": "q35",
   "machines": [
     "Supported machines are:",

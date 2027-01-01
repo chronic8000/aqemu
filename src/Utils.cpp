@@ -2339,6 +2339,9 @@ bool Update_Emulators_List()
 	// A QEMU 11 probe used to reject every binary whose help text loaded, then
 	// save only the architectures whose probe failed. Rebuild that emulator
 	// once the device list is missing binaries that are actually present.
+	// Also rebuild when the emulator directory gained a qemu-system binary
+	// after the saved list was written, so a newly bundled target such as
+	// hexagon appears in the New VM wizard.
 	static bool repairing_incomplete_emulator = false;
 	if( ! repairing_incomplete_emulator )
 	{
@@ -2348,6 +2351,7 @@ bool Update_Emulators_List()
 				continue;
 			const QMap<QString, QString> bins = Emulators_List[ex].Get_Binary_Files();
 			const QMap<QString, Available_Devices> devices = Emulators_List[ex].Get_Devices();
+			const QString dir = Emulators_List[ex].Get_Path();
 			bool missing = false;
 			for( QMap<QString, QString>::const_iterator it = bins.constBegin(); it != bins.constEnd(); ++it )
 			{
@@ -2359,9 +2363,23 @@ bool Update_Emulators_List()
 					break;
 				}
 			}
+			if( ! missing && ! dir.isEmpty() )
+			{
+				const QMap<QString, QString> present = System_Info::Find_QEMU_Binary_Files( dir );
+				for( QMap<QString, QString>::const_iterator it = present.constBegin(); it != present.constEnd(); ++it )
+				{
+					if( it.value().isEmpty() || ! QFile::exists( it.value() ) )
+						continue;
+					const QString saved = bins.value( it.key() );
+					if( saved.isEmpty() || ! QFile::exists( saved ) )
+					{
+						missing = true;
+						break;
+					}
+				}
+			}
 			if( missing )
 			{
-				const QString dir = Emulators_List[ex].Get_Path();
 				const QString name = Emulators_List[ex].Get_Name();
 				// Apply already reloads the emulator list. Do not call
 				// Update_Emulators_List again: a binary whose probe failed

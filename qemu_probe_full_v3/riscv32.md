@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `riscv32`
 
 - **Architecture Target:** `riscv32`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-riscv32.exe`
-- **Probed At:** 2027-01-01T16:29:56.942198
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-riscv32.exe`
+- **Probed At:** 2027-01-01T18:22:52.733474
 - **Fallback Machine Used for Context:** `virt`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -33,8 +33,9 @@ Available CPUs:
   sifive-e31
   sifive-e34
   sifive-u34
+  tt-rcpu
 ```
-Total items listed: 9
+Total items listed: 10
 
 ## 3. Supported Devices & Busses (`-device help`)
 

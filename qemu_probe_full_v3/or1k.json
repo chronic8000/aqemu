@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-or1k.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-or1k.exe",
   "architecture": "or1k",
-  "probed_at": "2027-01-01T16:29:53.811892",
+  "probed_at": "2027-01-01T18:22:48.491582",
   "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",

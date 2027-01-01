@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-reims3d.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-reims3d.exe",
   "architecture": "reims3d",
-  "probed_at": "2027-01-01T16:29:55.870860",
+  "probed_at": "2027-01-01T18:22:51.302852",
   "fallback_machine": "q35",
   "machines": [
     "Supported machines are:",

@@ -1,7 +1,7 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-rx.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-rx.exe",
   "architecture": "rx",
-  "probed_at": "2027-01-01T16:29:57.986797",
+  "probed_at": "2027-01-01T18:22:54.087987",
   "fallback_machine": "none",
   "machines": [
     "Supported machines are:",

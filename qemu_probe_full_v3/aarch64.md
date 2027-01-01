@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `aarch64`
 
 - **Architecture Target:** `aarch64`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-aarch64.exe`
-- **Probed At:** 2027-01-01T16:29:45.269165
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-aarch64.exe`
+- **Probed At:** 2027-01-01T18:21:37.695679
 - **Fallback Machine Used for Context:** `virt`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -90,6 +90,7 @@ romulus-bmc          OpenPOWER Romulus BMC (ARM1176)
 sabrelite            Freescale i.MX6 Quad SABRE Lite Board (Cortex-A9)
 sanmiguel-bmc        Facebook SanMiguel BMC (Cortex-A7)
 sbsa-ref             QEMU 'SBSA Reference' ARM Virtual Machine
+scobc-a1             Space Cubics SC-OBC Module A1 (Cortex-M3)
 smdkc210             Samsung SMDKC210 board (Exynos4210)
 stm32vldiscovery     ST STM32VLDISCOVERY (Cortex-M3)
 supermicro-x11spi-bmc Supermicro X11 SPI BMC (ARM1176)
@@ -108,7 +109,6 @@ virt-11.0            QEMU 11.0 ARM Virtual Machine (secure)
 virt-11.1            QEMU 11.1 ARM Virtual Machine (secure)
 virt                 QEMU 11.2 ARM Virtual Machine (alias of virt-11.2)
 virt-11.2            QEMU 11.2 ARM Virtual Machine (secure)
-virt-6.0             QEMU 6.0 ARM Virtual Machine (deprecated) (secure)
 virt-6.1             QEMU 6.1 ARM Virtual Machine (deprecated) (secure)
 virt-6.2             QEMU 6.2 ARM Virtual Machine (deprecated) (secure)
 virt-7.0             QEMU 7.0 ARM Virtual Machine (deprecated) (secure)
@@ -117,7 +117,7 @@ virt-7.2             QEMU 7.2 ARM Virtual Machine (deprecated) (secure)
 virt-8.0             QEMU 8.0 ARM Virtual Machine (deprecated) (secure)
 virt-8.1             QEMU 8.1 ARM Virtual Machine (deprecated) (secure)
 virt-8.2             QEMU 8.2 ARM Virtual Machine (deprecated) (secure)
-virt-9.0             QEMU 9.0 ARM Virtual Machine (secure)
+virt-9.0             QEMU 9.0 ARM Virtual Machine (deprecated) (secure)
 virt-9.1             QEMU 9.1 ARM Virtual Machine (secure)
 virt-9.2             QEMU 9.2 ARM Virtual Machine (secure)
 witherspoon-bmc      OpenPOWER Witherspoon BMC (ARM1176)
@@ -199,6 +199,7 @@ name "x3130-upstream", bus PCI, desc "TI X3130 Upstream Port of PCI Express Swit
 name "xio3130-downstream", bus PCI, desc "TI X3130 Downstream Port of PCI Express Switch", secure
 
 USB devices:
+name "aspeed-usb-ehci", bus PCI
 name "ich9-usb-ehci1", bus PCI
 name "ich9-usb-ehci2", bus PCI
 name "ich9-usb-uhci1", bus PCI
@@ -567,7 +568,7 @@ name "fsi.slave", bus fsi.bus, desc "FSI Slave"
 name "pc-dimm", desc "DIMM memory module", secure
 name "ufs-lu", bus ufs-bus, desc "Virtual UFS logical unit"
 ```
-Total items listed: 380
+Total items listed: 381
 
 ## 4. Storage Image Formats (`-drive format=help`)
 
