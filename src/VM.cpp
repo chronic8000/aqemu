@@ -6789,11 +6789,86 @@ static int Bootindex_For( const Virtual_Machine &vm, VM::Boot_Device want )
 	return 0;
 }
 
+// QEMU rejects a repeated bootindex. One Build_QEMU_Args pass claims each
+// number once; a later device of the same boot type is left without one.
+static QSet<int> Bootindex_Claimed;
+
+static int Claim_Bootindex( int boot_idx )
+{
+	if( boot_idx <= 0 )
+		return 0;
+	if( Bootindex_Claimed.contains( boot_idx ) )
+		return 0;
+	Bootindex_Claimed.insert( boot_idx );
+	return boot_idx;
+}
+
 static QString With_Bootindex( const QString &device_args, int boot_idx )
 {
+	boot_idx = Claim_Bootindex( boot_idx );
 	if( boot_idx > 0 )
 		return device_args + ",bootindex=" + QString::number( boot_idx );
 	return device_args;
+}
+
+// When this launch uses WSL, the Windows exe may be missing or may lack a
+// display server that the Linux QEMU has. Do not drop -spice/-vnc from a
+// Windows-side probe in that case.
+static bool Display_Server_Available( bool launch_via_wsl, const QString &qemu_binary, bool spice )
+{
+	if( launch_via_wsl )
+		return true;
+	if( qemu_binary.isEmpty() || ! QFile::exists( qemu_binary ) )
+		return true;
+	return spice ? AQ_QEMU_Has_SPICE( qemu_binary ) : AQ_QEMU_Has_VNC( qemu_binary );
+}
+
+// Classic IDE index 0 is primary master (-hda). index 2 is secondary master,
+// the slot -drive if=ide,index=2 used for the CD-ROM.
+static QString Classic_IDE_Device( const QString &kind, const QString &drive_id, int ide_index )
+{
+	if( ide_index < 0 )
+		ide_index = 0;
+	const int bus = ide_index / 2;
+	const int unit = ide_index % 2;
+	return QStringLiteral( "%1,drive=%2,bus=ide.%3,unit=%4" )
+		.arg( kind, drive_id )
+		.arg( bus )
+		.arg( unit );
+}
+
+// Prefer the saved image format, then the qcow2 header. A .img name is not
+// enough to call the file raw: some disks are qcow2 with that suffix.
+static QString Drive_Format_For_File( const QString &path, const QString &stored_format )
+{
+	const QString stored = stored_format.trimmed().toLower();
+	if( ! stored.isEmpty() &&
+	    stored != QLatin1String( "auto" ) &&
+	    stored != QLatin1String( "unknown" ) )
+		return stored;
+
+	QFile image( path );
+	if( image.open( QIODevice::ReadOnly ) )
+	{
+		const QByteArray mag = image.read( 4 );
+		if( mag.size() == 4 && mag.at( 0 ) == 'Q' && mag.at( 1 ) == 'F' &&
+		    mag.at( 2 ) == 'I' && quint8( mag.at( 3 ) ) == 0xfb )
+			return QStringLiteral( "qcow2" );
+	}
+
+	const QString lower = path.toLower();
+	if( lower.endsWith( QLatin1String( ".qcow2" ) ) ||
+	    lower.endsWith( QLatin1String( ".qcow" ) ) )
+		return QStringLiteral( "qcow2" );
+	if( lower.endsWith( QLatin1String( ".vmdk" ) ) )
+		return QStringLiteral( "vmdk" );
+	if( lower.endsWith( QLatin1String( ".vhdx" ) ) )
+		return QStringLiteral( "vhdx" );
+	if( lower.endsWith( QLatin1String( ".vdi" ) ) )
+		return QStringLiteral( "vdi" );
+	if( lower.endsWith( QLatin1String( ".vpc" ) ) )
+		return QStringLiteral( "vpc" );
+	return QString();
 }
 
 QString Virtual_Machine::Get_X86_Boot_Order_Letters() const
@@ -6906,6 +6981,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	Ensure_ReactOS_Defaults();
 
 	QStringList Args;
+	Bootindex_Claimed.clear();
 
 	// Portable / bundled QEMU: always pin -L to the share/ next to the binary
 	// so embedded (-display none) sessions find SeaBIOS/EDK2 without relying on
@@ -7351,9 +7427,18 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			( embedded_session || SPICE.Use_SPICE() || disp_now == QLatin1String( "spice-app" ) );
 		const QString forced_backend;
 		const QString bin = Get_Current_Emulator_Binary_Path( Current_Emulator_Devices.System.QEMU_Name );
+		// Embedded Windows sessions on a SPICE-capable QEMU do pass -spice.
+		// Spice audio is valid only with that server, and it is the host
+		// playback path when DirectSound is unusable.
+		bool spice_audio_now = spice_audio;
+#ifdef Q_OS_WIN
+		spice_audio_now = Display_Server_Available( Launch_Via_WSL, bin, true ) &&
+			( embedded_session || SPICE.Use_SPICE() ||
+			  Display_Backend.trimmed().compare( QLatin1String( "spice-app" ), Qt::CaseInsensitive ) == 0 );
+#endif
 		const QString audiodev_arg = AQ_Audio_Build_Audiodev(
 			Audio_Use_Host_Defaults, Audio_Options, Audiodev_Backend, Audiodev_Timer_Period,
-			bin, forced_backend, spice_audio );
+			bin, forced_backend, spice_audio_now );
 		Args << "-audiodev" << audiodev_arg;
 		
 		if( Audio_Card.Audio_VirtIO )
@@ -7977,6 +8062,9 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 	ahci_unit_count = 0;
 	ahci_controller_added = false;
 
+	bool classic_fd0 = false;
+	bool classic_fd1 = false;
+
 	// FD0
 	if( FD0.Get_Enabled() )
 	{
@@ -8002,6 +8090,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			{
 				StorageArgs << "-drive" << QStringLiteral( "if=floppy,index=0,format=raw,id=aqemu-fd0,file.driver=null-co,file.size=1474560" );
 			}
+			classic_fd0 = true;
 		}
 	}
 	
@@ -8030,7 +8119,23 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 			{
 				StorageArgs << "-drive" << QStringLiteral( "if=floppy,index=1,format=raw,id=aqemu-fd1,file.driver=null-co,file.size=1474560" );
 			}
+			classic_fd1 = true;
 		}
+	}
+
+	// QEMU 11 rejects bootindex on if=floppy and on the floppy device.
+	// UEFI reads isa-fdc.bootindexA / bootindexB instead. SeaBIOS still uses -boot.
+	if( classic_fd0 )
+	{
+		const int fd_boot = Claim_Bootindex( Bootindex_For( *this, VM::Boot_From_FDA ) );
+		if( fd_boot > 0 )
+			StorageArgs << "-global" << QStringLiteral( "isa-fdc.bootindexA=%1" ).arg( fd_boot );
+	}
+	if( classic_fd1 )
+	{
+		const int fd_boot = Claim_Bootindex( Bootindex_For( *this, VM::Boot_From_FDB ) );
+		if( fd_boot > 0 )
+			StorageArgs << "-global" << QStringLiteral( "isa-fdc.bootindexB=%1" ).arg( fd_boot );
 	}
 	
 	// CD-ROM
@@ -8164,7 +8269,8 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						"file=%1,if=none,id=aqemu-cdrom,format=raw,media=cdrom,readonly=on" )
 						.arg( cd_path );
 					StorageArgs << "-device" << With_Bootindex(
-						QStringLiteral( "ide-cd,drive=aqemu-cdrom" ), cd_boot );
+						Classic_IDE_Device( QStringLiteral( "ide-cd" ),
+							QStringLiteral( "aqemu-cdrom" ), 2 ), cd_boot );
 				}
 				else
 				{
@@ -8191,7 +8297,8 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 						"file=%1,if=none,id=aqemu-cdrom,format=raw,media=cdrom,readonly=on" )
 						.arg( cd_path );
 					const QString cd_dev = With_Bootindex(
-						QStringLiteral( "ide-cd,drive=aqemu-cdrom" ), cd_boot );
+						Classic_IDE_Device( QStringLiteral( "ide-cd" ),
+							QStringLiteral( "aqemu-cdrom" ), 2 ), cd_boot );
 					if( Build_QEMU_Args_for_Script_Mode )
 					{
 						StorageArgs << "-drive" << "\"" + drive + "\"";
@@ -8586,13 +8693,13 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					if( hdd_boot > 0 )
 					{
 						const QString hda_path = AQ_Normalize_File_Path( HDA.Get_File_Name() );
-						const QString hda_fmt =
-							hda_path.endsWith( QLatin1String( ".qcow2" ), Qt::CaseInsensitive )
-							? QStringLiteral( "qcow2" ) : QStringLiteral( "raw" );
-						const QString drive = QString( "file=%1,if=none,id=aqhd0,format=%2" )
-							.arg( hda_path, hda_fmt );
+						const QString hda_fmt = Drive_Format_For_File( hda_path, HDA.Get_Image_Format() );
+						QString drive = QString( "file=%1,if=none,id=aqhd0" ).arg( hda_path );
+						if( ! hda_fmt.isEmpty() )
+							drive += QStringLiteral( ",format=" ) + hda_fmt;
 						const QString hd_dev = With_Bootindex(
-							QStringLiteral( "ide-hd,drive=aqhd0" ), hdd_boot );
+							Classic_IDE_Device( QStringLiteral( "ide-hd" ),
+								QStringLiteral( "aqhd0" ), 0 ), hdd_boot );
 						if( Build_QEMU_Args_for_Script_Mode )
 						{
 							StorageArgs << "-drive" << "\"" + drive + "\"";
@@ -9157,8 +9264,12 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 					if( ! Network_Cards[nc].Get_Hostname().isEmpty() )
 						netdev += ",hostname=" + Network_Cards[nc].Get_Hostname();
 					Args << "-netdev" << netdev;
-					QString nic_dev = ( model.isEmpty() ? QStringLiteral( "e1000" ) : model )
-						+ ",netdev=" + nid;
+					QString nic_model = model.isEmpty() ? QStringLiteral( "e1000" ) : model;
+					// -net nic,model=virtio is valid; -device virtio is not.
+					if( nic_model == QLatin1String( "virtio" ) ||
+					    nic_model == QLatin1String( "virtio-net" ) )
+						nic_model = QStringLiteral( "virtio-net-pci" );
+					QString nic_dev = nic_model + ",netdev=" + nid;
 					if( ! Network_Cards[nc].Get_MAC_Address().isEmpty() )
 						nic_dev += ",mac=" + Network_Cards[nc].Get_MAC_Address();
 					Args << "-device" << With_Bootindex( nic_dev, net_boot );
@@ -10663,8 +10774,8 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 		if( disp_sys.isEmpty() )
 			disp_sys = Computer_Type;
 		const QString disp_bin = Get_Current_Emulator_Binary_Path( disp_sys );
-		const bool qemu_has_spice = AQ_QEMU_Has_SPICE( disp_bin );
-		const bool qemu_has_vnc = AQ_QEMU_Has_VNC( disp_bin );
+		const bool qemu_has_spice = Display_Server_Available( Launch_Via_WSL, disp_bin, true );
+		const bool qemu_has_vnc = Display_Server_Available( Launch_Via_WSL, disp_bin, false );
 
 		// Headless embed needs SPICE or VNC. This host's x64 QEMU has neither,
 		// but it does have SDL, so fall back to a native window instead of aborting.
@@ -10765,9 +10876,22 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 		QString spice_sys = Current_Emulator_Devices.System.QEMU_Name;
 		if( spice_sys.isEmpty() )
 			spice_sys = Computer_Type;
-		if( ! AQ_QEMU_Has_SPICE( Get_Current_Emulator_Binary_Path( spice_sys ) ) )
+		const QString spice_bin = Get_Current_Emulator_Binary_Path( spice_sys );
+		if( ! Display_Server_Available( Launch_Via_WSL, spice_bin, true ) )
 		{
-			Args << "-display" << QStringLiteral( "none" );
+			// An interactive VM still needs a console when this QEMU has no SPICE.
+			// VNC, if the user enabled it and the binary has it, is added below.
+			const bool vnc_console = VNC && AQ_QEMU_Has_VNC( spice_bin );
+			if( vnc_console )
+				Args << "-display" << QStringLiteral( "none" );
+			else
+			{
+				const QString native = AQ_QEMU_Pick_Native_Display( spice_bin );
+				if( ! native.isEmpty() )
+					Args << "-display" << native;
+				else
+					Args << "-display" << QStringLiteral( "none" );
+			}
 		}
 		else
 		{
@@ -10904,7 +11028,7 @@ QStringList Virtual_Machine::Build_QEMU_Args()
 		QString vnc_sys = Current_Emulator_Devices.System.QEMU_Name;
 		if( vnc_sys.isEmpty() )
 			vnc_sys = Computer_Type;
-		if( ! AQ_QEMU_Has_VNC( Get_Current_Emulator_Binary_Path( vnc_sys ) ) )
+		if( ! Display_Server_Available( Launch_Via_WSL, Get_Current_Emulator_Binary_Path( vnc_sys ), false ) )
 		{
 			AQWarning( "QStringList Virtual_Machine::Build_QEMU_Args()",
 			           "QEMU binary has no -vnc; omitting VNC display" );
@@ -11505,16 +11629,53 @@ QStringList Virtual_Machine::Build_Native_Device_Args( VM_Native_Storage_Device 
 			*this, optical ? VM::Boot_From_CDROM : VM::Boot_From_HDD );
 		if( boot_idx > 0 )
 		{
-			QString none_drive = driveStr;
-			none_drive.replace( QLatin1String( "if=ide" ), QLatin1String( "if=none" ) );
-			if( ! none_drive.contains( QLatin1String( "id=" ) ) )
-				none_drive += QLatin1String( ",id=" ) + vsname;
-			const QString drive_id = none_drive.contains( QLatin1String( "id=" ) + vsname )
-				? vsname
-				: vsname;
-			const QString dev = ( optical
-				? QStringLiteral( "ide-cd,drive=" )
-				: QStringLiteral( "ide-hd,drive=" ) ) + drive_id;
+			// if=none backends reject placement keys. Keep the classic IDE slot
+			// on the frontend device instead of leaving index/bus/unit on the drive.
+			const QStringList parts = driveStr.split( QLatin1Char( ',' ) );
+			QStringList kept;
+			kept << QStringLiteral( "if=none" );
+			int ide_index = -1;
+			int bus_num = -1;
+			int unit_num = -1;
+			QString drive_id = vsname;
+			bool have_id = false;
+			for( int pi = 0; pi < parts.count(); ++pi )
+			{
+				const QString part = parts.at( pi );
+				if( part.startsWith( QLatin1String( "if=" ) ) )
+					continue;
+				if( part.startsWith( QLatin1String( "index=" ) ) )
+				{
+					ide_index = part.mid( 6 ).toInt();
+					continue;
+				}
+				if( part.startsWith( QLatin1String( "bus=" ) ) )
+				{
+					bus_num = part.mid( 4 ).toInt();
+					continue;
+				}
+				if( part.startsWith( QLatin1String( "unit=" ) ) )
+				{
+					unit_num = part.mid( 5 ).toInt();
+					continue;
+				}
+				if( part.startsWith( QLatin1String( "id=" ) ) )
+				{
+					drive_id = part.mid( 3 );
+					have_id = true;
+				}
+				kept << part;
+			}
+			if( ! have_id )
+				kept << QStringLiteral( "id=" ) + drive_id;
+			if( ide_index < 0 && bus_num >= 0 && unit_num >= 0 )
+				ide_index = bus_num * 2 + unit_num;
+			if( ide_index < 0 )
+				ide_index = optical ? 2 : 0;
+			const QString none_drive = kept.join( QLatin1Char( ',' ) );
+			const QString dev = Classic_IDE_Device(
+				optical ? QStringLiteral( "ide-cd" ) : QStringLiteral( "ide-hd" ),
+				drive_id, ide_index );
 			args << "-drive" << none_drive;
 			args << "-device" << With_Bootindex( dev, boot_idx );
 			return args;
@@ -11788,10 +11949,10 @@ bool Virtual_Machine::Start_impl()
 	}
 	else if( want_fw_setup && ! UEFI )
 	{
-#ifdef Q_OS_WIN
-		AQWarning( "bool Virtual_Machine::Start()",
-		           "SeaBIOS firmware-setup: -boot is omitted on Windows; guest may boot normally." );
-#endif
+		// SeaBIOS has no separate setup screen. Build_QEMU_Args opens the
+		// boot menu through -boot menu=on when firmware setup is requested.
+		AQDebug( "bool Virtual_Machine::Start()",
+		         "SeaBIOS firmware-setup: boot menu requested with -boot" );
 	}
 	if( Boot_To_Firmware_Setup_Once )
 		Boot_To_Firmware_Setup_Once = false;
@@ -12573,6 +12734,7 @@ bool Virtual_Machine::Start_impl()
 					AQWarning( "bool Virtual_Machine::Start()",
 					           QStringLiteral( "WSL has no %1. Starting the Windows QEMU %2 instead." )
 					               .arg( linux_qemu, bin_path ) );
+					Launch_Via_WSL = false;
 					goto start_bundled_qemu;
 				}
 				linux_qemu = found;
@@ -12726,6 +12888,11 @@ bool Virtual_Machine::Start_impl()
 			QEMU_Process->start( WSL_Program(), wsl_args );
 			if( ! QEMU_Process->waitForStarted( 20000 ) )
 			{
+				if( QEMU_Process->state() != QProcess::NotRunning )
+				{
+					QEMU_Process->kill();
+					QEMU_Process->waitForFinished( 3000 );
+				}
 				if( ! bin_path.isEmpty() && QFile::exists( bin_path ) )
 				{
 					AQGraphic_Warning( tr( "WSL" ),
@@ -12801,6 +12968,11 @@ bool Virtual_Machine::Start_impl()
         QEMU_Process->start( bin_path, qemu_args );
 		if( ! QEMU_Process->waitForStarted( 15000 ) )
 		{
+			if( QEMU_Process->state() != QProcess::NotRunning )
+			{
+				QEMU_Process->kill();
+				QEMU_Process->waitForFinished( 3000 );
+			}
 #ifdef Q_OS_WIN32
 			if( ! Launch_Via_WSL && ! wsl_fallback_attempted && WSL_Is_Available( true ) )
 			{
@@ -13527,6 +13699,12 @@ void Virtual_Machine::Update_Current_Emulator_Devices()
 			case VM::QEMU_2_4:
 			case VM::QEMU_2_5:
 			case VM::QEMU_2_6:
+			case VM::QEMU_7_0:
+			case VM::QEMU_8_0:
+			case VM::QEMU_9_0:
+			case VM::QEMU_10_0:
+			case VM::QEMU_11_0:
+			case VM::QEMU_11_1:
 				Current_Emulator_Devices = System_Info::Emulator_QEMU_2_0[ Computer_Type ];
 				break;
 				

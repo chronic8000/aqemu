@@ -2334,6 +2334,44 @@ bool Update_Emulators_List()
 		    break;
 		}
 	}
+
+	// A QEMU 11 probe used to reject every binary whose help text loaded, then
+	// save only the architectures whose probe failed. Rebuild that emulator
+	// once the device list is missing binaries that are actually present.
+	static bool repairing_incomplete_emulator = false;
+	if( ! repairing_incomplete_emulator )
+	{
+		for( int ex = 0; ex < Emulators_List.count(); ++ex )
+		{
+			if( ! Emulators_List[ex].Get_Default() )
+				continue;
+			const QMap<QString, QString> bins = Emulators_List[ex].Get_Binary_Files();
+			const QMap<QString, Available_Devices> devices = Emulators_List[ex].Get_Devices();
+			bool missing = false;
+			for( QMap<QString, QString>::const_iterator it = bins.constBegin(); it != bins.constEnd(); ++it )
+			{
+				if( it.value().isEmpty() || ! QFile::exists( it.value() ) )
+					continue;
+				if( ! devices.contains( it.key() ) )
+				{
+					missing = true;
+					break;
+				}
+			}
+			if( missing )
+			{
+				const QString dir = Emulators_List[ex].Get_Path();
+				const QString name = Emulators_List[ex].Get_Name();
+				repairing_incomplete_emulator = true;
+				const bool rebuilt = ! dir.isEmpty() &&
+					AQ_Apply_QEMU_Dir_As_Default_Emulator( dir, name );
+				repairing_incomplete_emulator = false;
+				if( rebuilt )
+					return Update_Emulators_List();
+			}
+			break;
+		}
+	}
 	
 	// All OK
 	return true;

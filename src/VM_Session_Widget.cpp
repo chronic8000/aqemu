@@ -967,6 +967,10 @@ QString VM_Session_Widget::Pick_Backend( const QString &preferred ) const
 	if( p.isEmpty() )
 		p = QSettings().value( "Embedded_Display_Backend", "spice" ).toString().toLower();
 
+	// This QEMU has neither SPICE nor VNC. The guest is in its own SDL/GTK window.
+	if( p == QLatin1String( "native" ) )
+		return QStringLiteral( "native" );
+
 	if( Spice && Spice->Spice_Available() &&
 	    ( p.isEmpty() || p == QLatin1String( "spice" ) || p == QLatin1String( "auto" ) ) )
 		return QStringLiteral( "spice" );
@@ -1037,6 +1041,17 @@ void VM_Session_Widget::Attach_VM( Virtual_Machine *vm, QMP_Client *qmp,
 	Stack->setCurrentWidget( Placeholder );
 
 	// Preparing: session shell is up, QEMU has not published ports yet.
+	if( Backend == QLatin1String( "native" ) )
+	{
+		Placeholder->setText( tr( "The guest display is in the QEMU window." ) );
+		Stack->setCurrentWidget( Placeholder );
+		if( ! Fullscreen_Active )
+			Set_Toolbar_In_Layout();
+		Update_Pause_Action();
+		Update_Media_Actions();
+		return;
+	}
+
 	if( ( Backend == "spice" && Spice_Port <= 0 ) ||
 	    ( Backend == "vnc" && Vnc_Port <= 0 ) )
 	{

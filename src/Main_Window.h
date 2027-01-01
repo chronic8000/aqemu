@@ -182,7 +182,7 @@ class Main_Window: public QMainWindow
 		void on_Tabs_currentChanged( int index );
 		
 		// Apply and Cancel Buttons
-		void on_Button_Apply_clicked();
+		bool on_Button_Apply_clicked();
 		void on_Button_Cancel_clicked();
 		
 		// General Tab

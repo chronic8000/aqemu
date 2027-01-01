@@ -1346,7 +1346,7 @@ void VM_Wizard_Window::Select_Host_Default_Computer()
 		const QString key = ui.CB_Computer_Type->itemData( ix, Qt::UserRole ).toString();
 		const QString text = ui.CB_Computer_Type->itemText( ix );
 		if( key.compare( want, Qt::CaseInsensitive ) == 0 ||
-		    text.contains( want, Qt::CaseInsensitive ) )
+		    text.contains( QLatin1Char( '(' ) + want + QLatin1Char( ')' ), Qt::CaseInsensitive ) )
 		{
 			pick = ix;
 			break;
@@ -1366,6 +1366,11 @@ void VM_Wizard_Window::Select_Host_Default_Computer()
 		Selected_Target.remove( QStringLiteral( "qemu-system-" ) );
 		if( New_VM )
 			New_VM->Set_Computer_Type( key );
+		if( All_Systems.contains( key ) )
+		{
+			QEMU_Probe_Catalog::Merge_Into( All_Systems[ key ] );
+			Current_Devices = &All_Systems[ key ];
+		}
 	}
 }
 
@@ -1461,7 +1466,7 @@ bool VM_Wizard_Window::Ensure_Emulator_Ready()
 				}
 				else
 				{
-					ad.System.Caption = tr( "x86-64 (qemu-system-x86_64)" );
+					ad.System.Caption = tr( "%1 (%2)" ).arg( it.key(), it.key() );
 					ad.Machine_List.append( Device_Map( tr( "Standard PC (q35 + ICH9)" ), "q35" ) );
 					ad.Machine_List.append( Device_Map( tr( "Standard PC (i440FX + PIIX)" ), "pc" ) );
 					ad.CPU_List.append( Device_Map( tr( "max" ), "max" ) );
@@ -6044,7 +6049,8 @@ void VM_Wizard_Window::on_Button_Next_clicked()
 					Selected_Target = qn;
 					Selected_Target.remove( "qemu-system-" );
 					New_VM->Set_Computer_Type( qn );
-					Current_Devices = &it.value();
+					QEMU_Probe_Catalog::Merge_Into( All_Systems[ it.key() ] );
+					Current_Devices = &All_Systems[ it.key() ];
 					break;
 				}
 			}
@@ -7740,18 +7746,36 @@ void VM_Wizard_Window::on_CB_Computer_Type_currentIndexChanged( int index )
 	else
 	{
 		ui.Button_Next->setEnabled( true );
-		// Keep Selected_Target and hardware devices in sync when user overrides Computer Type
-		for( QMap<QString, Available_Devices>::const_iterator it = All_Systems.constBegin();
-		     it != All_Systems.constEnd(); ++it )
+		// Keep Selected_Target and hardware devices in sync when user overrides Computer Type.
+		// Match the combo UserRole key. Captions can repeat when a probe fallback
+		// labels more than one architecture with the same text.
+		const QString picked = ui.CB_Computer_Type->currentData( Qt::UserRole ).toString();
+		if( ! picked.isEmpty() && All_Systems.contains( picked ) )
 		{
-			if( it.value().System.Caption == ui.CB_Computer_Type->currentText() )
+			QString qn = All_Systems[ picked ].System.QEMU_Name;
+			if( qn.isEmpty() )
+				qn = picked;
+			Selected_Target = qn;
+			Selected_Target.remove( "qemu-system-" );
+			QEMU_Probe_Catalog::Merge_Into( All_Systems[ picked ] );
+			Current_Devices = &All_Systems[ picked ];
+			New_VM->Set_Computer_Type( qn );
+		}
+		else
+		{
+			for( QMap<QString, Available_Devices>::const_iterator it = All_Systems.constBegin();
+			     it != All_Systems.constEnd(); ++it )
 			{
-				QString qn = it.value().System.QEMU_Name;
-				Selected_Target = qn;
-				Selected_Target.remove( "qemu-system-" );
-				Current_Devices = const_cast<Available_Devices*>( &it.value() );
-				New_VM->Set_Computer_Type( qn );
-				break;
+				if( it.value().System.Caption == ui.CB_Computer_Type->currentText() )
+				{
+					QString qn = it.value().System.QEMU_Name;
+					Selected_Target = qn;
+					Selected_Target.remove( "qemu-system-" );
+					QEMU_Probe_Catalog::Merge_Into( All_Systems[ it.key() ] );
+					Current_Devices = &All_Systems[ it.key() ];
+					New_VM->Set_Computer_Type( qn );
+					break;
+				}
 			}
 		}
 		Refresh_Wizard_Machine_Combo();
@@ -7945,6 +7969,23 @@ void VM_Wizard_Window::Debug_Next()
 	on_Button_Next_clicked();
 }
 
+bool VM_Wizard_Window::Debug_Select_Computer( const QString &qemu_name )
+{
+	for( int ix = 0; ix < ui.CB_Computer_Type->count(); ++ix )
+	{
+		const QString key = ui.CB_Computer_Type->itemData( ix, Qt::UserRole ).toString();
+		const QString text = ui.CB_Computer_Type->itemText( ix );
+		if( key.compare( qemu_name, Qt::CaseInsensitive ) == 0 ||
+		    text.compare( qemu_name, Qt::CaseInsensitive ) == 0 ||
+		    text.contains( QLatin1Char( '(' ) + qemu_name + QLatin1Char( ')' ), Qt::CaseInsensitive ) )
+		{
+			ui.CB_Computer_Type->setCurrentIndex( ix );
+			return true;
+		}
+	}
+	return false;
+}
+
 QJsonObject VM_Wizard_Window::Debug_Snapshot() const
 {
 	QJsonObject o;
@@ -7955,6 +7996,17 @@ QJsonObject VM_Wizard_Window::Debug_Snapshot() const
 	o.insert( QStringLiteral( "machine" ), Selected_Machine_Id );
 	o.insert( QStringLiteral( "computer_ui" ), ui.CB_Computer_Type->currentText() );
 	o.insert( QStringLiteral( "computer_key" ), ui.CB_Computer_Type->currentData( Qt::UserRole ).toString() );
+	o.insert( QStringLiteral( "computer_count" ), ui.CB_Computer_Type->count() );
+	QJsonArray computers;
+	for( int ix = 0; ix < ui.CB_Computer_Type->count(); ++ix )
+	{
+		QJsonObject row;
+		row.insert( QStringLiteral( "i" ), ix );
+		row.insert( QStringLiteral( "text" ), ui.CB_Computer_Type->itemText( ix ) );
+		row.insert( QStringLiteral( "key" ), ui.CB_Computer_Type->itemData( ix, Qt::UserRole ).toString() );
+		computers.append( row );
+	}
+	o.insert( QStringLiteral( "computers" ), computers );
 	o.insert( QStringLiteral( "disk" ), Guest_Disk_Bus );
 	o.insert( QStringLiteral( "video" ), Guest_Video_Card );
 	o.insert( QStringLiteral( "nic" ), Guest_NIC_Model );

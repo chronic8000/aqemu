@@ -60,6 +60,7 @@ class VM_Wizard_Window: public QDialog
 		void Select_Appliance();
 		/** Off-by-default debug/control helpers. */
 		void Debug_Next();
+		bool Debug_Select_Computer( const QString &qemu_name );
 		QJsonObject Debug_Snapshot() const;
 		
 		Virtual_Machine *New_VM;

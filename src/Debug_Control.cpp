@@ -41,6 +41,16 @@ namespace {
 
 bool g_debug_control_active = false;
 
+bool Debug_VM_Name_OK( const QString &name )
+{
+	if( ! name.startsWith( QLatin1String( "AQEMU_Debug_" ) ) )
+		return false;
+	if( name.contains( QLatin1Char( '/' ) ) || name.contains( QLatin1Char( '\\' ) ) ||
+	    name.contains( QLatin1String( ".." ) ) )
+		return false;
+	return QFileInfo( name ).fileName() == name;
+}
+
 void Debug_Dismiss_Modals()
 {
 	const QWidgetList widgets = QApplication::topLevelWidgets();
@@ -129,6 +139,8 @@ QJsonObject Dump_VM_Fields( const Virtual_Machine *vm )
 	o.insert( QStringLiteral( "hda_enabled" ), vm->Get_HDA().Get_Enabled() );
 	o.insert( QStringLiteral( "hda" ), vm->Get_HDA().Get_File_Name() );
 	o.insert( QStringLiteral( "network" ), vm->Get_Use_Network() );
+	if( vm->Get_Network_Cards_Count() > 0 )
+		o.insert( QStringLiteral( "nic" ), vm->Get_Network_Card( 0 ).Get_Card_Model() );
 	o.insert( QStringLiteral( "wsl" ), vm->Use_Launch_Via_WSL() );
 	o.insert( QStringLiteral( "state" ), vm->Get_State_Text() );
 	return o;
@@ -266,6 +278,8 @@ class Debug_Session
 				return Op_Open_Wizard();
 			if( op == QLatin1String( "wizard_select_os" ) )
 				return Op_Wizard_Select_OS( cmd );
+			if( op == QLatin1String( "wizard_select_computer" ) )
+				return Op_Wizard_Select_Computer( cmd );
 			if( op == QLatin1String( "wizard_next" ) )
 				return Op_Wizard_Next();
 			if( op == QLatin1String( "wizard_snapshot" ) )
@@ -359,6 +373,20 @@ class Debug_Session
 			return o;
 		}
 
+		QJsonObject Op_Wizard_Select_Computer( const QJsonObject &cmd )
+		{
+			if( ! wizard )
+				return Fail( QStringLiteral( "wizard_select_computer" ), QStringLiteral( "Wizard not open" ) );
+			const QString name = cmd.value( QStringLiteral( "name" ) ).toString();
+			if( ! wizard->Debug_Select_Computer( name ) )
+				return Fail( QStringLiteral( "wizard_select_computer" ), QStringLiteral( "Computer type not in combo: %1" ).arg( name ) );
+			QApplication::processEvents();
+			QJsonObject o = Ok( QStringLiteral( "wizard_select_computer" ) );
+			o.insert( QStringLiteral( "name" ), name );
+			o.insert( QStringLiteral( "snapshot" ), wizard->Debug_Snapshot() );
+			return o;
+		}
+
 		QJsonObject Op_Wizard_Next()
 		{
 			if( ! wizard )
@@ -398,6 +426,8 @@ class Debug_Session
 			QString name = cmd.value( QStringLiteral( "name" ) ).toString();
 			if( name.isEmpty() )
 				name = QStringLiteral( "AQEMU_Debug_BootTest" );
+			if( ! Debug_VM_Name_OK( name ) )
+				return Fail( QStringLiteral( "create_test_vm" ), QStringLiteral( "Debug VM name is not a safe file name" ) );
 
 			const QString vm_dir = AQEMU_Default_VM_Directory();
 			QDir().mkpath( vm_dir );
@@ -443,7 +473,10 @@ class Debug_Session
 			vm->Set_FD0( VM_Storage_Device( true, fda ) );
 			vm->Set_Use_Network( true );
 			VM_Net_Card nic;
-			nic.Set_Card_Model( QStringLiteral( "e1000" ) );
+			QString nic_model = cmd.value( QStringLiteral( "nic" ) ).toString();
+			if( nic_model.isEmpty() )
+				nic_model = QStringLiteral( "e1000" );
+			nic.Set_Card_Model( nic_model );
 			nic.Set_Net_Mode( VM::Net_Mode_Usermode );
 			vm->Add_Network_Card( nic );
 			if( ! iso.isEmpty() )
@@ -595,7 +628,9 @@ class Debug_Session
 			bool bootindex = false;
 			for( int i = 0; i < args.count(); ++i )
 			{
-				if( args[i].contains( QLatin1String( "bootindex=" ) ) )
+				if( args[i].contains( QLatin1String( "bootindex=" ) ) ||
+				    args[i].contains( QLatin1String( "bootindexA=" ) ) ||
+				    args[i].contains( QLatin1String( "bootindexB=" ) ) )
 					bootindex = true;
 			}
 			o.insert( QStringLiteral( "has_bootindex" ), bootindex );
@@ -681,7 +716,7 @@ class Debug_Session
 			QString name = cmd.value( QStringLiteral( "name" ) ).toString();
 			if( name.isEmpty() )
 				name = QStringLiteral( "AQEMU_Debug_BootTest" );
-			if( ! name.startsWith( QLatin1String( "AQEMU_Debug_" ) ) )
+			if( ! Debug_VM_Name_OK( name ) )
 				return Fail( QStringLiteral( "delete_test_vm" ), QStringLiteral( "Refusing to delete non-debug VM" ) );
 			if( window )
 				window->Debug_Select_VM( name );
@@ -827,6 +862,16 @@ int AQ_Debug_Control_Run( AQEMU_Main *main_app,
 		session.wizard->close();
 		delete session.wizard;
 		session.wizard = nullptr;
+	}
+
+	AQEMU_Service::get().stop_all();
+	if( QList<Virtual_Machine*> *vms = window->Debug_VM_List() )
+	{
+		for( int i = 0; i < vms->count(); ++i )
+		{
+			if( vms->at( i ) )
+				vms->at( i )->Destroy_QEMU();
+		}
 	}
 
 	window->hide();

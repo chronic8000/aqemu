@@ -2035,7 +2035,7 @@ Available_Devices System_Info::Get_Emulator_Info( const QString &path, bool *ok,
 		}
 		else
 		{
-			fbDev.System.Caption = QObject::tr( "x86-64 (qemu-system-x86_64)" );
+			fbDev.System.Caption = QObject::tr( "%1 (%2)" ).arg( internalName, internalName );
 			fbDev.Machine_List.append( Device_Map( QObject::tr( "Standard PC (q35 + ICH9)" ), "q35" ) );
 			fbDev.Machine_List.append( Device_Map( QObject::tr( "Standard PC (i440FX + PIIX)" ), "pc" ) );
 			fbDev.CPU_List.append( Device_Map( QObject::tr( "max" ), "max" ) );
@@ -2501,10 +2501,22 @@ Available_Devices System_Info::Get_Emulator_Info( const QString &path, bool *ok,
 	switch( version )
 	{
 		case VM::QEMU_2_0:
+		case VM::QEMU_2_1:
+		case VM::QEMU_2_2:
+		case VM::QEMU_2_3:
+		case VM::QEMU_2_4:
+		case VM::QEMU_2_5:
+		case VM::QEMU_2_6:
+		case VM::QEMU_7_0:
+		case VM::QEMU_8_0:
+		case VM::QEMU_9_0:
+		case VM::QEMU_10_0:
+		case VM::QEMU_11_0:
+		case VM::QEMU_11_1:
 			if( Emulator_QEMU_2_0.contains( internalName ) )
 				default_device = Emulator_QEMU_2_0[ internalName ];
 			break;
-			
+
 		default:
 			AQError( "Available_Devices System_Info::Get_Emulator_Info( const QString &path, bool *ok,"
 					 "VM::Emulator_Version version, const QString &internalName )",

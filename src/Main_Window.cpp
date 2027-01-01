@@ -4576,6 +4576,13 @@ void Main_Window::Enter_Session_Mode( Virtual_Machine *vm )
 		? vm->Get_Embedded_VNC_Port()
 		: ( vm->Get_Embedded_Display_Port() + Settings.value( "First_VNC_Port", "5910" ).toString().toInt() );
 	QString backend = Settings.value( "Embedded_Display_Backend", "spice" ).toString();
+	if( ! vm->Use_Launch_Via_WSL() )
+	{
+		QString bin = vm->Get_Current_Emulator_Binary_Path( vm->Get_Computer_Type() );
+		if( ! bin.isEmpty() && QFile::exists( bin ) &&
+		    ! AQ_QEMU_Has_SPICE( bin ) && ! AQ_QEMU_Has_VNC( bin ) )
+			backend = QStringLiteral( "native" );
+	}
 
 	Session_Widget->Attach_VM( vm, vm->Get_QMP(),
 	                           QStringLiteral( "127.0.0.1" ),
@@ -4600,6 +4607,13 @@ void Main_Window::Enter_Session_Mode_Preparing( Virtual_Machine *vm )
 	ui.Tool_Bar_VM_Control->setVisible( false );
 
 	QString backend = Settings.value( "Embedded_Display_Backend", "spice" ).toString();
+	if( ! vm->Use_Launch_Via_WSL() )
+	{
+		QString bin = vm->Get_Current_Emulator_Binary_Path( vm->Get_Computer_Type() );
+		if( ! bin.isEmpty() && QFile::exists( bin ) &&
+		    ! AQ_QEMU_Has_SPICE( bin ) && ! AQ_QEMU_Has_VNC( bin ) )
+			backend = QStringLiteral( "native" );
+	}
 	// Ports are allocated during Start — show the session shell first so QEMU
 	// does not race ahead of the UI.
 	Session_Widget->Attach_VM( vm, nullptr,
@@ -9663,7 +9677,7 @@ void Main_Window::on_Tabs_currentChanged( int index )
 	if( index == 2 ) Dev_Manager->Update_List_Mode();
 }
 
-void Main_Window::on_Button_Apply_clicked()
+bool Main_Window::on_Button_Apply_clicked()
 {
     Virtual_Machine tmp_vm;
 	Virtual_Machine *cur_vm = Get_Current_VM();
@@ -9672,11 +9686,11 @@ void Main_Window::on_Button_Apply_clicked()
 	{
 		AQError( "void Main_Window::on_Button_Apply_clicked()",
 				 "cur_vm == NULL" );
-		return;
+		return false;
 	}
 
     if( Create_VM_From_Ui(&tmp_vm, cur_vm) == false )
-        return;
+        return false;
 
 	QString old_path = "";
 
@@ -9714,7 +9728,7 @@ void Main_Window::on_Button_Apply_clicked()
 	{
 		AQGraphic_Error( "void Main_Window::on_Button_Apply_clicked()",
 						 tr("Error!"), tr("Cannot Save This VM to File!") );
-		return;
+		return false;
 	}
 	else if( ! old_path.isEmpty() && AQ_Canonical_Path( old_path ) != AQ_Canonical_Path( cur_vm->Get_VM_XML_File_Path() ) )
 	{
@@ -9741,6 +9755,7 @@ void Main_Window::on_Button_Apply_clicked()
 	// For VM Changes Signals
 	ui.Button_Apply->setEnabled( false );
 	ui.Button_Cancel->setEnabled( false );
+	return true;
 }
 
 void Main_Window::on_Button_Cancel_clicked()
@@ -10220,12 +10235,15 @@ bool Main_Window::Debug_Set_UI( const QJsonObject &fields, QString *error )
 	if( fields.contains( QStringLiteral( "computer" ) ) )
 	{
 		const QString want = fields.value( QStringLiteral( "computer" ) ).toString();
-		int ix = ui.CB_Computer_Type->findText( want );
+		int ix = ui.CB_Computer_Type->findData( want, Qt::UserRole );
+		if( ix < 0 )
+			ix = ui.CB_Computer_Type->findText( want );
 		if( ix < 0 )
 		{
+			const QString token = QLatin1Char( '(' ) + want + QLatin1Char( ')' );
 			for( int i = 0; i < ui.CB_Computer_Type->count(); ++i )
 			{
-				if( ui.CB_Computer_Type->itemText( i ).contains( want, Qt::CaseInsensitive ) )
+				if( ui.CB_Computer_Type->itemText( i ).contains( token, Qt::CaseInsensitive ) )
 				{
 					ix = i;
 					break;
@@ -10273,7 +10291,11 @@ bool Main_Window::Debug_Apply_And_Save( QString *error )
 		if( error ) *error = QStringLiteral( "No VM selected" );
 		return false;
 	}
-	on_Button_Apply_clicked();
+	if( ! on_Button_Apply_clicked() )
+	{
+		if( error ) *error = QStringLiteral( "Apply/save did not write the VM file" );
+		return false;
+	}
 	Virtual_Machine *vm = Get_Current_VM();
 	if( ! vm || ! QFile::exists( vm->Get_VM_XML_File_Path() ) )
 	{
