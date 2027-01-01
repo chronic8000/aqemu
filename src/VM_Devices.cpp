@@ -501,6 +501,16 @@ bool Emulator::Load( const QString &path )
 			tmpDev.PSO_Drive_Boot = (childElement.firstChildElement("Drive_Boot").text() == "yes" );
 			
 			tmpDev.PSO_Boot_Order = (childElement.firstChildElement("Boot_Order").text() == "yes" );
+			// Stale Windows probes stored Boot_Order=no even though qemu-system-i386/x86_64
+			// accept -boot. Keep the UI and argument builder honest for PC guests.
+			if( ! tmpDev.PSO_Boot_Order )
+			{
+				const QString qn = tmpDev.System.QEMU_Name;
+				if( qn.contains( QLatin1String( "qemu-system-x86_64" ), Qt::CaseInsensitive ) ||
+				    qn.contains( QLatin1String( "qemu-system-i386" ), Qt::CaseInsensitive ) ||
+				    qn.compare( QLatin1String( "qemu" ), Qt::CaseInsensitive ) == 0 )
+					tmpDev.PSO_Boot_Order = true;
+			}
 			tmpDev.PSO_Initial_Graphic_Mode = (childElement.firstChildElement("Initial_Graphic_Mode").text() == "yes" );
 			tmpDev.PSO_No_FB_Boot_Check = (childElement.firstChildElement("No_FB_Boot_Check").text() == "yes" );
 			tmpDev.PSO_Win2K_Hack = (childElement.firstChildElement("Win2K_Hack").text() == "yes" );

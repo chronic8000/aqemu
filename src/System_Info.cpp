@@ -1467,7 +1467,7 @@ QString Normalize_Video_Alias( const QString &name )
 		return QString();
 	if( n == "cirrus-vga" || n == "cirrusvga" || n == "cirrus_vga" )
 		return "cirrus";
-	if( n == "std-vga" || n == "stdvga" || n == "std_vga" || n == "-std-vga" )
+	if( n == "std-vga" || n == "stdvga" || n == "std_vga" || n == "-std-vga" || n == "vga" )
 		return "std";
 	if( n == "-nographic" || n == "nographic" )
 		return "none";

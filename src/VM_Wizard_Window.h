@@ -41,6 +41,7 @@
 #include <QComboBox>
 #include <QSpinBox>
 #include <QJsonObject>
+#include <QJsonArray>
 
 #include "VM.h"
 #include "ui_VM_Wizard_Window.h"
@@ -57,6 +58,9 @@ class VM_Wizard_Window: public QDialog
 		void Select_Storage_Recovery();
 		void Select_Guest_OS( const QString &name );
 		void Select_Appliance();
+		/** Off-by-default debug/control helpers. */
+		void Debug_Next();
+		QJsonObject Debug_Snapshot() const;
 		
 		Virtual_Machine *New_VM;
 		QList<Virtual_Machine*> Extra_Created_VMs;
@@ -168,6 +172,7 @@ class VM_Wizard_Window: public QDialog
 		void Populate_Arch_List();
 		void Populate_Arch_Machines( const QString &arch_display );
 		bool Ensure_Emulator_Ready();
+		void Select_Host_Default_Computer();
 		bool Apply_Selected_Computer_Type( const QString &target );
 		void Apply_Platform_Binding( const QString &platform_display );
 		void Apply_OS_Defaults( const QString &os_name );

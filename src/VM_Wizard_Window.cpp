@@ -1051,6 +1051,15 @@ void VM_Wizard_Window::Ensure_Machine_Catalog()
 		return;
 	Machine_Catalog_Loaded = true;
 
+	static QJsonObject s_machine_catalog;
+	static QString s_machine_catalog_dir;
+	const QString cache_dir = QCoreApplication::applicationDirPath();
+	if( ! s_machine_catalog.isEmpty() && s_machine_catalog_dir == cache_dir )
+	{
+		Machine_Catalog = s_machine_catalog;
+		return;
+	}
+
 	QStringList catalogPaths;
 	catalogPaths << QCoreApplication::applicationDirPath() + "/qemu_probe_full_v3"
 	             << QCoreApplication::applicationDirPath() + "/qemu_machine_catalog.json"
@@ -1109,6 +1118,8 @@ void VM_Wizard_Window::Ensure_Machine_Catalog()
 				QJsonObject cat;
 				cat.insert( QStringLiteral( "binaries" ), binaries );
 				Machine_Catalog = cat;
+				s_machine_catalog = Machine_Catalog;
+				s_machine_catalog_dir = cache_dir;
 				return;
 			}
 		}
@@ -1122,6 +1133,8 @@ void VM_Wizard_Window::Ensure_Machine_Catalog()
 			if( cdoc.isObject() )
 			{
 				Machine_Catalog = cdoc.object();
+				s_machine_catalog = Machine_Catalog;
+				s_machine_catalog_dir = cache_dir;
 				return;
 			}
 		}
@@ -1186,7 +1199,8 @@ QString VM_Wizard_Window::Find_Emulator_Binary_For_Target( const QString &target
 
 	for( QMap<QString, QString>::const_iterator it = bins.constBegin(); it != bins.constEnd(); ++it )
 	{
-		if( it.key().endsWith( target, Qt::CaseInsensitive ) &&
+		if( ( it.key().compare( key, Qt::CaseInsensitive ) == 0 ||
+		      it.key().compare( target, Qt::CaseInsensitive ) == 0 ) &&
 		    ! it.value().isEmpty() && QFile::exists( it.value() ) )
 			return it.value();
 	}
@@ -1316,6 +1330,45 @@ QString VM_Wizard_Window::Selected_Tree_Leaf( QTreeWidget *tree ) const
 	return item->text( 0 );
 }
 
+void VM_Wizard_Window::Select_Host_Default_Computer()
+{
+	if( ui.CB_Computer_Type->count() <= 0 )
+		return;
+
+	const QString host = AQ_Get_Host_CPU_Architecture();
+	const QString want = ( host == QLatin1String( "aarch64" ) )
+		? QStringLiteral( "qemu-system-aarch64" )
+		: QStringLiteral( "qemu-system-x86_64" );
+
+	int pick = -1;
+	for( int ix = 0; ix < ui.CB_Computer_Type->count(); ++ix )
+	{
+		const QString key = ui.CB_Computer_Type->itemData( ix, Qt::UserRole ).toString();
+		const QString text = ui.CB_Computer_Type->itemText( ix );
+		if( key.compare( want, Qt::CaseInsensitive ) == 0 ||
+		    text.contains( want, Qt::CaseInsensitive ) )
+		{
+			pick = ix;
+			break;
+		}
+	}
+	if( pick < 0 )
+		pick = 0;
+
+	ui.CB_Computer_Type->blockSignals( true );
+	ui.CB_Computer_Type->setCurrentIndex( pick );
+	ui.CB_Computer_Type->blockSignals( false );
+
+	const QString key = ui.CB_Computer_Type->itemData( pick, Qt::UserRole ).toString();
+	if( ! key.isEmpty() )
+	{
+		Selected_Target = key;
+		Selected_Target.remove( QStringLiteral( "qemu-system-" ) );
+		if( New_VM )
+			New_VM->Set_Computer_Type( key );
+	}
+}
+
 bool VM_Wizard_Window::Ensure_Emulator_Ready()
 {
 	if( ! All_Systems.isEmpty() )
@@ -1324,15 +1377,17 @@ bool VM_Wizard_Window::Ensure_Emulator_Ready()
 	Current_Emulator = Get_Default_Emulator();
 	All_Systems = Current_Emulator.Get_Devices();
 
-	// Overlay qemu_probe_full_v3 so Machine/CPU lists are complete (not stale First-Start XML).
-	for( QMap<QString, Available_Devices>::iterator it = All_Systems.begin(); it != All_Systems.end(); ++it )
-		QEMU_Probe_Catalog::Merge_Into( it.value() );
+	// Do not Merge_Into every architecture on the UI thread. Catalogs load
+	// when a target is selected; Load_Architecture is cached after first read.
 
 	if( ! All_Systems.isEmpty() )
 	{
+		ui.CB_Computer_Type->blockSignals( true );
 		ui.CB_Computer_Type->clear();
 		for( QMap<QString, Available_Devices>::const_iterator it = All_Systems.constBegin(); it != All_Systems.constEnd(); ++it )
-			ui.CB_Computer_Type->addItem( it.value().System.Caption );
+			ui.CB_Computer_Type->addItem( it.value().System.Caption, it.key() );
+		ui.CB_Computer_Type->blockSignals( false );
+		Select_Host_Default_Computer();
 		return true;
 	}
 
@@ -1444,9 +1499,12 @@ bool VM_Wizard_Window::Ensure_Emulator_Ready()
 		return false;
 	}
 
+	ui.CB_Computer_Type->blockSignals( true );
 	ui.CB_Computer_Type->clear();
 	for( QMap<QString, Available_Devices>::const_iterator it = All_Systems.constBegin(); it != All_Systems.constEnd(); ++it )
-		ui.CB_Computer_Type->addItem( it.value().System.Caption );
+		ui.CB_Computer_Type->addItem( it.value().System.Caption, it.key() );
+	ui.CB_Computer_Type->blockSignals( false );
+	Select_Host_Default_Computer();
 
 	return true;
 }
@@ -1471,10 +1529,12 @@ bool VM_Wizard_Window::Apply_Selected_Computer_Type( const QString &target )
 		}
 		if( ! found )
 		{
+			const QString exact = QStringLiteral( "qemu-system-" ) + target;
 			for( QMap<QString, Available_Devices>::const_iterator it = All_Systems.constBegin(); it != All_Systems.constEnd(); ++it )
 			{
-				if( it.key().endsWith( target, Qt::CaseInsensitive ) ||
-				    it.value().System.QEMU_Name.endsWith( target, Qt::CaseInsensitive ) )
+				if( it.key().compare( exact, Qt::CaseInsensitive ) == 0 ||
+				    it.value().System.QEMU_Name.compare( exact, Qt::CaseInsensitive ) == 0 ||
+				    it.key().compare( target, Qt::CaseInsensitive ) == 0 )
 				{
 					qemu_name = it.key();
 					found = true;
@@ -1500,7 +1560,7 @@ bool VM_Wizard_Window::Apply_Selected_Computer_Type( const QString &target )
 					{
 						if( it.key().compare( suffix, Qt::CaseInsensitive ) == 0 ||
 						    it.value().System.QEMU_Name.compare( suffix, Qt::CaseInsensitive ) == 0 ||
-						    it.key().endsWith( target, Qt::CaseInsensitive ) )
+						    it.key().compare( target, Qt::CaseInsensitive ) == 0 )
 						{
 							qemu_name = it.key();
 							found = true;
@@ -1521,6 +1581,7 @@ bool VM_Wizard_Window::Apply_Selected_Computer_Type( const QString &target )
 		}
 	}
 
+	QEMU_Probe_Catalog::Merge_Into( All_Systems[ qemu_name ] );
 	Current_Devices = &All_Systems[ qemu_name ];
 	New_VM->Set_Computer_Type( Current_Devices->System.QEMU_Name );
 	// Keep Selected_Target aligned with the resolved binary (not a fuzzy partial)
@@ -1545,7 +1606,10 @@ bool VM_Wizard_Window::Apply_Selected_Computer_Type( const QString &target )
 	bool matched = false;
 	for( int ix = 0; ix < ui.CB_Computer_Type->count(); ++ix )
 	{
-		if( ui.CB_Computer_Type->itemText(ix) == Current_Devices->System.Caption )
+		const QString key = ui.CB_Computer_Type->itemData( ix, Qt::UserRole ).toString();
+		if( ui.CB_Computer_Type->itemText(ix) == Current_Devices->System.Caption ||
+		    ( ! key.isEmpty() && key.compare( Current_Devices->System.QEMU_Name, Qt::CaseInsensitive ) == 0 ) ||
+		    ( ! key.isEmpty() && key.compare( qemu_name, Qt::CaseInsensitive ) == 0 ) )
 		{
 			ui.CB_Computer_Type->setCurrentIndex( ix );
 			matched = true;
@@ -7874,4 +7938,34 @@ void VM_Wizard_Window::on_Button_Existing_clicked()
 
 	if( ! hddPath.isEmpty() )
 		ui.Edit_HDA_File_Name->setText( QDir::toNativeSeparators(hddPath) );
+}
+
+void VM_Wizard_Window::Debug_Next()
+{
+	on_Button_Next_clicked();
+}
+
+QJsonObject VM_Wizard_Window::Debug_Snapshot() const
+{
+	QJsonObject o;
+	o.insert( QStringLiteral( "os" ), Selected_OS_Name );
+	o.insert( QStringLiteral( "platform" ), Selected_Platform_Name );
+	o.insert( QStringLiteral( "arch" ), Selected_Arch_Name );
+	o.insert( QStringLiteral( "target" ), Selected_Target );
+	o.insert( QStringLiteral( "machine" ), Selected_Machine_Id );
+	o.insert( QStringLiteral( "computer_ui" ), ui.CB_Computer_Type->currentText() );
+	o.insert( QStringLiteral( "computer_key" ), ui.CB_Computer_Type->currentData( Qt::UserRole ).toString() );
+	o.insert( QStringLiteral( "disk" ), Guest_Disk_Bus );
+	o.insert( QStringLiteral( "video" ), Guest_Video_Card );
+	o.insert( QStringLiteral( "nic" ), Guest_NIC_Model );
+	o.insert( QStringLiteral( "cpu" ), Guest_CPU_Type );
+	o.insert( QStringLiteral( "ram_mb" ), Guest_RAM_MB );
+	if( New_VM )
+	{
+		o.insert( QStringLiteral( "vm_computer" ), New_VM->Get_Computer_Type() );
+		o.insert( QStringLiteral( "vm_machine" ), New_VM->Get_Machine_Type() );
+		o.insert( QStringLiteral( "vm_cpu" ), New_VM->Get_CPU_Type() );
+		o.insert( QStringLiteral( "vm_video" ), New_VM->Get_Video_Card() );
+	}
+	return o;
 }

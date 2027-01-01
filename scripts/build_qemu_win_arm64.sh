@@ -19,9 +19,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=msys_prefix.sh
 source "$(cd "$(dirname "$0")" && pwd)/msys_prefix.sh"
 MSYS_ROOT="$(aqemu_resolve_msys_root)"
-QEMU_SRC="${ROOT}/third_party/qemu"
+QEMU_QUALCOMM_URL="https://github.com/qualcomm/qemu.git"
+QEMU_SRC="${AQEMU_QEMU_SRC:-${ROOT}/third_party/qemu-qualcomm}"
 TARGET_ARG="${1:-all}"
-PREFIX="${2:-${ROOT}/third_party/qemu-install}"
+PREFIX="${2:-${ROOT}/third_party/qemu-install-arm64}"
 BUILD_DIR="${ROOT}/third_party/qemu-build-win-arm64"
 
 export MSYSTEM=CLANGARM64
@@ -122,8 +123,13 @@ for dep in "${QEMU_BUILD_DEPS[@]}"; do
 done
 
 if [[ ! -f "${QEMU_SRC}/configure" && ! -f "${QEMU_SRC}/meson.build" ]]; then
-  echo "QEMU sources missing. Running: git submodule update --init --depth 1 third_party/qemu"
-  git -C "${ROOT}" submodule update --init --depth 1 third_party/qemu
+  if [[ "${QEMU_SRC}" == "${ROOT}/third_party/qemu-qualcomm" ]]; then
+    echo "Qualcomm QEMU sources missing. Cloning ${QEMU_QUALCOMM_URL} -> ${QEMU_SRC}"
+    git clone --depth 1 "${QEMU_QUALCOMM_URL}" "${QEMU_SRC}"
+  else
+    echo "QEMU sources missing. Running: git submodule update --init --depth 1 third_party/qemu"
+    git -C "${ROOT}" submodule update --init --depth 1 third_party/qemu
+  fi
 fi
 
 # Ensure diff is on PATH for Meson

@@ -25,7 +25,7 @@
 #define UTILS_H
 
 #ifndef CURRENT_AQEMU_VERSION
-#define CURRENT_AQEMU_VERSION "1.7.2.0"
+#define CURRENT_AQEMU_VERSION "1.7.3.0"
 #endif
 #ifndef CURRENT_AQEMU_RELEASE_DATE
 #define CURRENT_AQEMU_RELEASE_DATE "2026-10-18"
@@ -427,6 +427,18 @@ QStringList AQ_QEMU_List_Display_Backends( const QString &qemu_binary );
  * The probe does not open an accelerator or start a guest.
  */
 bool AQ_QEMU_Accepts_TPMDev( const QString &qemu_binary );
+
+/**
+ * True when this QEMU binary accepts `-spice`. Cached.
+ * Headless x64 builds without SPICE reject `-spice` and never start.
+ */
+bool AQ_QEMU_Has_SPICE( const QString &qemu_binary );
+
+/**
+ * True when this QEMU binary accepts `-vnc`. Cached.
+ * Some Windows builds omit VNC; emitting `-vnc` then aborts launch.
+ */
+bool AQ_QEMU_Has_VNC( const QString &qemu_binary );
 
 /** Prefer "sdl", else "gtk", else empty (headless-only build). */
 QString AQ_QEMU_Pick_Native_Display( const QString &qemu_binary );

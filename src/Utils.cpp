@@ -26,6 +26,7 @@
 #include <QFileInfo>
 #include <QFileInfoList>
 #include "QEMU_Probe_Catalog.h"
+#include "Debug_Control.h"
 #include <QDateTime>
 #include <QMessageBox>
 #include <QApplication>
@@ -192,7 +193,7 @@ void AQError( const QString &sender, const QString &mes )
 
 void AQGraphic_Warning( const QString &caption, const QString &mes )
 {
-    if ( Show_User_Graphic_Warning == false )
+    if ( Show_User_Graphic_Warning == false || AQ_Debug_Control_Active() )
         return;
 
 	QMessageBox::warning( NULL, caption, mes, QMessageBox::Ok );
@@ -200,8 +201,11 @@ void AQGraphic_Warning( const QString &caption, const QString &mes )
 
 void AQGraphic_Warning( const QString &sender, const QString &caption, const QString &mes, bool fatal )
 {
-    if ( Show_User_Graphic_Warning == false )
+    if ( Show_User_Graphic_Warning == false || AQ_Debug_Control_Active() )
+    {
+        AQWarning( sender, mes );
         return;
+    }
 
 	if( fatal )
 	{
@@ -223,6 +227,12 @@ void AQGraphic_Warning( const QString &sender, const QString &caption, const QSt
 
 void AQGraphic_Error( const QString &sender, const QString &caption, const QString &mes, bool fatal )
 {
+	if( AQ_Debug_Control_Active() )
+	{
+		AQError( sender, mes );
+		return;
+	}
+
 	if( fatal )
 	{
 		QMessageBox::critical( NULL, caption,
@@ -525,8 +535,9 @@ bool AQ_Store_May_Use_QEMU_Path( const QString &path )
 		return true;
 	if( path.trimmed().isEmpty() || AQ_Path_Is_Msys_Tree( path ) )
 		return false;
-	const QString app = QDir::cleanPath( QCoreApplication::applicationDirPath() ).toLower();
-	const QString n = QDir::cleanPath( path ).toLower();
+	const QString app = QDir::fromNativeSeparators(
+		QDir::cleanPath( QCoreApplication::applicationDirPath() ) ).toLower();
+	const QString n = QDir::fromNativeSeparators( QDir::cleanPath( path ) ).toLower();
 	return ! app.isEmpty() && ( n == app || n.startsWith( app + QLatin1Char( '/' ) ) );
 }
 
@@ -645,7 +656,7 @@ QString Get_QEMU_IMG_Path()
 		return ! p.isEmpty() && QFile::exists( p ) && QFileInfo( p ).isFile();
 	};
 
-	if( path_ok( configured ) )
+	if( path_ok( configured ) && AQ_Store_May_Use_QEMU_Path( configured ) )
 		return QDir::toNativeSeparators( configured );
 
 	// Bare name like "qemu-img" is not usable on Windows without PATH — rediscover.
@@ -655,6 +666,9 @@ QString Get_QEMU_IMG_Path()
 	const QString app_dir = QCoreApplication::applicationDirPath();
 	candidates << app_dir + QDir::separator() + "qemu-img" + exe_suffix;
 	candidates << app_dir + QDir::separator() + "qemu" + QDir::separator() + "qemu-img" + exe_suffix;
+	const QString bundled_dir = AQ_Get_Bundled_QEMU_Dir();
+	if( ! bundled_dir.isEmpty() )
+		candidates << bundled_dir + QStringLiteral( "qemu-img" ) + exe_suffix;
 
 	// Next to any configured emulator binary
 	const Emulator &emul = Get_Default_Emulator();
@@ -668,19 +682,22 @@ QString Get_QEMU_IMG_Path()
 			candidates << fi.absolutePath() + "/qemu-img" + exe_suffix;
 	}
 
-	const QStringList qemu_dirs = AQ_Windows_Qemu_Dirs();
-	for( int i = 0; i < qemu_dirs.size(); ++i )
-		candidates << qemu_dirs.at( i ) + "/qemu-img" + exe_suffix;
-	candidates
-		<< "/usr/bin/qemu-img"
-		<< "/usr/local/bin/qemu-img"
-		<< "qemu-img" + exe_suffix
-		<< "qemu-img";
+	if( ! AQ_Is_Store_Build() )
+	{
+		const QStringList qemu_dirs = AQ_Windows_Qemu_Dirs();
+		for( int i = 0; i < qemu_dirs.size(); ++i )
+			candidates << qemu_dirs.at( i ) + "/qemu-img" + exe_suffix;
+		candidates
+			<< "/usr/bin/qemu-img"
+			<< "/usr/local/bin/qemu-img"
+			<< "qemu-img" + exe_suffix
+			<< "qemu-img";
+	}
 
 	for( int i = 0; i < candidates.size(); ++i )
 	{
 		QString c = QDir::toNativeSeparators( candidates[i] );
-		if( path_ok( c ) )
+		if( path_ok( c ) && AQ_Store_May_Use_QEMU_Path( c ) )
 		{
 			settings.setValue( "QEMU-IMG_Path", c );
 			AQDebug( "QString Get_QEMU_IMG_Path()", "Using qemu-img: " + c );
@@ -2177,15 +2194,12 @@ bool Update_Emulators_List()
 			const QString text = QString::fromUtf8( emul_file.readAll() );
 			if( AQ_Path_Is_Msys_Tree( text ) )
 				foreign = true;
-			const QString app = QDir::fromNativeSeparators(
-				QCoreApplication::applicationDirPath() ).toLower();
 			QRegularExpression re( QStringLiteral( "([A-Za-z]:[\\\\/][^\\r\\n\"<>|]*qemu-system[^\\r\\n\"<>|]*)" ),
 				QRegularExpression::CaseInsensitiveOption );
 			QRegularExpressionMatchIterator it = re.globalMatch( text );
 			while( it.hasNext() && ! foreign )
 			{
-				const QString found = QDir::fromNativeSeparators( it.next().captured( 1 ) ).toLower();
-				if( ! app.isEmpty() && ! found.startsWith( app ) )
+				if( ! AQ_Store_May_Use_QEMU_Path( it.next().captured( 1 ) ) )
 					foreign = true;
 			}
 		}
@@ -3101,6 +3115,86 @@ QStringList AQ_QEMU_List_Display_Backends( const QString &qemu_binary )
 	return backends;
 }
 
+bool AQ_QEMU_Has_SPICE( const QString &qemu_binary )
+{
+	static QHash<QString, bool> cache;
+	const QString key = QDir::toNativeSeparators( qemu_binary );
+	if( key.isEmpty() || ! QFile::exists( key ) )
+		return false;
+	if( cache.contains( key ) )
+		return cache.value( key );
+
+	QProcess p;
+	p.setProcessChannelMode( QProcess::MergedChannels );
+#ifdef Q_OS_WIN32
+	{
+		QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+		const QString binDir = QDir::toNativeSeparators( QFileInfo( key ).absolutePath() );
+		const QString appDir = QDir::toNativeSeparators( QCoreApplication::applicationDirPath() );
+		const QString curPath = env.value( QStringLiteral( "PATH" ), QString() );
+		const QString msysPaths = AQ_Msys_Bin_Path();
+		env.insert( QStringLiteral( "PATH" ),
+		            binDir + QLatin1Char( ';' ) + appDir + QLatin1Char( ';' ) +
+		            msysPaths + QLatin1Char( ';' ) + curPath );
+		p.setProcessEnvironment( env );
+	}
+#endif
+	p.start( key, QStringList() << QStringLiteral( "-spice" ) << QStringLiteral( "help" ) );
+	if( ! p.waitForFinished( 5000 ) )
+	{
+		p.kill();
+		p.waitForFinished( 1000 );
+		cache.insert( key, false );
+		return false;
+	}
+
+	const QString out = QString::fromLocal8Bit( p.readAll() );
+	const bool ok = out.contains( QLatin1String( "spice options" ), Qt::CaseInsensitive ) &&
+	                ! out.contains( QLatin1String( "invalid option" ), Qt::CaseInsensitive );
+	cache.insert( key, ok );
+	return ok;
+}
+
+bool AQ_QEMU_Has_VNC( const QString &qemu_binary )
+{
+	static QHash<QString, bool> cache;
+	const QString key = QDir::toNativeSeparators( qemu_binary );
+	if( key.isEmpty() || ! QFile::exists( key ) )
+		return false;
+	if( cache.contains( key ) )
+		return cache.value( key );
+
+	QProcess p;
+	p.setProcessChannelMode( QProcess::MergedChannels );
+#ifdef Q_OS_WIN32
+	{
+		QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+		const QString binDir = QDir::toNativeSeparators( QFileInfo( key ).absolutePath() );
+		const QString appDir = QDir::toNativeSeparators( QCoreApplication::applicationDirPath() );
+		const QString curPath = env.value( QStringLiteral( "PATH" ), QString() );
+		const QString msysPaths = AQ_Msys_Bin_Path();
+		env.insert( QStringLiteral( "PATH" ),
+		            binDir + QLatin1Char( ';' ) + appDir + QLatin1Char( ';' ) +
+		            msysPaths + QLatin1Char( ';' ) + curPath );
+		p.setProcessEnvironment( env );
+	}
+#endif
+	p.start( key, QStringList() << QStringLiteral( "-vnc" ) << QStringLiteral( "help" ) );
+	if( ! p.waitForFinished( 5000 ) )
+	{
+		p.kill();
+		p.waitForFinished( 1000 );
+		cache.insert( key, false );
+		return false;
+	}
+
+	const QString out = QString::fromLocal8Bit( p.readAll() );
+	const bool ok = out.contains( QLatin1String( "vnc options" ), Qt::CaseInsensitive ) &&
+	                ! out.contains( QLatin1String( "invalid option" ), Qt::CaseInsensitive );
+	cache.insert( key, ok );
+	return ok;
+}
+
 bool AQ_QEMU_Accepts_TPMDev( const QString &qemu_binary )
 {
 	static QHash<QString, bool> cache;
@@ -3273,15 +3367,19 @@ QString AQ_Find_QEMU_Binary_With_Native_Display( const QString &system_name,
 	}
 
 #ifdef Q_OS_WIN32
-	const QStringList qemu_dirs = AQ_Windows_Qemu_Dirs();
-	for( int i = 0; i < qemu_dirs.size(); ++i )
-		candidates << QDir::toNativeSeparators( qemu_dirs.at( i ) + QLatin1Char( '/' ) + exe );
+	if( ! AQ_Is_Store_Build() )
+	{
+		const QStringList qemu_dirs = AQ_Windows_Qemu_Dirs();
+		for( int i = 0; i < qemu_dirs.size(); ++i )
+			candidates << QDir::toNativeSeparators( qemu_dirs.at( i ) + QLatin1Char( '/' ) + exe );
+	}
 #endif
 
 	for( int i = 0; i < candidates.count(); ++i )
 	{
 		const QString c = candidates.at( i );
-		if( QFile::exists( c ) && ! AQ_QEMU_Pick_Native_Display( c ).isEmpty() )
+		if( QFile::exists( c ) && AQ_Store_May_Use_QEMU_Path( c ) &&
+		    ! AQ_QEMU_Pick_Native_Display( c ).isEmpty() )
 			return c;
 	}
 	return preferred_path;
@@ -3923,7 +4021,7 @@ static QString Find_QEMU_NBD_Path()
 
 	for( const QString &c : candidates )
 	{
-		if( QFile::exists( c ) && QFileInfo( c ).isFile() )
+		if( QFile::exists( c ) && QFileInfo( c ).isFile() && AQ_Store_May_Use_QEMU_Path( c ) )
 			return QDir::toNativeSeparators( c );
 	}
 	return QString();

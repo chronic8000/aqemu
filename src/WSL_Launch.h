@@ -8,6 +8,8 @@
 #include <QString>
 #include <QStringList>
 
+/** Absolute wsl.exe when present (System32), otherwise "wsl.exe". */
+QString WSL_Program();
 /** Fast path: returns last cached probe if still fresh (default ~60s). */
 bool WSL_Is_Available( bool force_refresh = false );
 /** True when /dev/kvm is readable and writable by the default WSL user. */

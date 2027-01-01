@@ -84,11 +84,16 @@ struct Architecture_Hardware_Capabilities {
 	bool Is_Video_Supported( const QString &video_model ) const
 	{
 		if( supported_video_cards.isEmpty() ) return true;
-		const QString v = video_model.trimmed().toLower();
+		QString v = video_model.trimmed().toLower();
 		if( v.isEmpty() || v == QLatin1String( "none" ) ) return true;
+		if( v == QLatin1String( "vga" ) || v == QLatin1String( "std-vga" ) )
+			v = QStringLiteral( "std" );
 		for( const QString &vid : supported_video_cards )
 		{
-			if( vid.compare( v, Qt::CaseInsensitive ) == 0 ) return true;
+			QString have = vid.trimmed().toLower();
+			if( have == QLatin1String( "vga" ) || have == QLatin1String( "std-vga" ) )
+				have = QStringLiteral( "std" );
+			if( have.compare( v, Qt::CaseInsensitive ) == 0 ) return true;
 		}
 		return false;
 	}

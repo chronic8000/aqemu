@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -738,6 +739,14 @@ bool QEMU_Probe_Catalog::Load_Architecture( const QString &computer_type_or_bina
 	if( dir.isEmpty() )
 		return false;
 
+	static QHash<QString, Available_Devices> s_arch_cache;
+	const QString cache_key = dir + QLatin1Char( '|' ) + key;
+	if( s_arch_cache.contains( cache_key ) )
+	{
+		out = s_arch_cache.value( cache_key );
+		return true;
+	}
+
 	const QString path = QDir( dir ).filePath( key + ".json" );
 	QFile f( path );
 	if( ! f.open( QIODevice::ReadOnly ) )
@@ -805,6 +814,7 @@ bool QEMU_Probe_Catalog::Load_Architecture( const QString &computer_type_or_bina
 		return false;
 
 	out = ad;
+	s_arch_cache.insert( cache_key, ad );
 	AQDebug( "QEMU_Probe_Catalog::Load_Architecture",
 	         QString( "Loaded %1: machines=%2 cpus=%3 net=%4 video=%5" )
 	             .arg( key )

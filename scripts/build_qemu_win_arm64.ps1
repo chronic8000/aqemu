@@ -34,7 +34,7 @@ if ([string]::IsNullOrWhiteSpace($MsysRoot)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($Prefix)) {
-    $Prefix = Join-Path $RepoRoot "third_party\qemu-install"
+    $Prefix = Join-Path $RepoRoot "third_party\qemu-install-arm64"
 }
 
 $bash = Join-Path $MsysRoot "usr\bin\bash.exe"

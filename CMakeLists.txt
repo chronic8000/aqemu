@@ -13,7 +13,7 @@ IF( EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.txt" )
 	STRING( STRIP "${AQEMU_PROJECT_VERSION}" AQEMU_PROJECT_VERSION )
 ENDIF()
 IF( NOT AQEMU_PROJECT_VERSION )
-	SET( AQEMU_PROJECT_VERSION "1.7.2.0" )
+	SET( AQEMU_PROJECT_VERSION "1.7.3.0" )
 ENDIF()
 
 PROJECT( AQEMU VERSION ${AQEMU_PROJECT_VERSION} LANGUAGES CXX )
@@ -157,6 +157,7 @@ SET( aqemu_headers
 	src/VM.h
 	src/VM_Devices.h
 	src/VM_Wizard_Window.h
+	src/Debug_Control.h
 	src/VNC_Password_Window.h
 	src/WSL_Wizard_Window.h
 	src/WSL_Secure_Credentials.h
@@ -217,6 +218,7 @@ SET( aqemu_sources
 	src/Folder_Sharing_Widget.cpp
 	src/HDD_Image_Info.cpp
 	src/main.cpp
+	src/Debug_Control.cpp
 	src/Crash_Report.cpp
 	src/Main_Window.cpp
 	src/WSL_Wizard_Window.cpp

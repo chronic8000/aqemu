@@ -44,6 +44,7 @@ class AQEMU_Main : public QObject
         AQEMU_Main();
         ~AQEMU_Main();
         int main(int argc, char *argv[]);
+        int Debug_Load_Settings();
 
 
     private:

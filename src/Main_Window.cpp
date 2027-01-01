@@ -48,6 +48,8 @@
 #include <QThread>
 #include <QTimer>
 #include <QApplication>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QEventLoop>
 #include <QSystemTrayIcon>
 #include <QMenu>
@@ -125,6 +127,7 @@
 #include "Remote_Host_Window.h"
 #include "AQ_UI_Style.h"
 #include "Utils.h"
+#include "Debug_Control.h"
 #include "Crash_Report.h"
 #include "QEMU_Probe_Catalog.h"
 #include "QEMU_Hardware_Browser.h"
@@ -932,6 +935,10 @@ Main_Window::Main_Window( QWidget *parent )
 	fixComboElide( ui.CB_Machine_Type_Main );
 	fixComboElide( ui.CB_CPU_Type_Main );
 	fixComboElide( ui.CB_Video_Card );
+	// Designer default maxCount=8 dropped std/VGA and later cards; Apply then
+	// saved whichever of the first eight devices the combo landed on.
+	if( ui.CB_Video_Card )
+		ui.CB_Video_Card->setMaxCount( 256 );
 	if( ui.CB_Video_Card && ui.CB_Video_Card->parentWidget() && ui.CB_Video_Card->parentWidget()->layout() )
 	{
 		QPushButton *hw = new QPushButton( tr( "All QEMU hardware..." ), ui.CB_Video_Card->parentWidget() );
@@ -2170,6 +2177,8 @@ Available_Devices Main_Window::Get_Current_Machine_Devices( bool *ok ) const
 	return Available_Devices();
 }
 
+static bool Video_Ids_Match( const QString &a, const QString &b );
+
 bool Main_Window::Create_VM_From_Ui( Virtual_Machine *tmp_vm, Virtual_Machine *old_vm, bool show_user_errors )
 {
     std::unique_ptr<Disable_User_Graphic_Warning> dugw;
@@ -2344,8 +2353,13 @@ bool Main_Window::Create_VM_From_Ui( Virtual_Machine *tmp_vm, Virtual_Machine *o
 
 		const QVariant data = ui.CB_Video_Card->currentData( Qt::UserRole );
 		if( data.isValid() && ! data.toString().isEmpty() )
-			video_name = System_Info::Sanitize_Video_Card(
+		{
+			const QString ui_video = System_Info::Sanitize_Video_Card(
 				tmp_vm->Get_Computer_Type(), data.toString(), tmp_vm->Get_Machine_Type() );
+			// Keep the saved card when the combo only changed spelling (std vs VGA).
+			if( ! Video_Ids_Match( ui_video, video_name ) )
+				video_name = ui_video;
+		}
 
 		// Reims architecture: never persist cirrus/std from a stale combo selection.
 		if( tmp_vm->Get_Computer_Type().contains( QLatin1String( "reimsvgpu" ), Qt::CaseInsensitive ) )
@@ -3253,6 +3267,89 @@ void Main_Window::Schedule_Update_VM_Ui()
 		Update_VM_Ui();
 }
 
+static QString Canonical_Video_Id( const QString &raw )
+{
+	const QString n = raw.trimmed().toLower();
+	if( n == QLatin1String( "vga" ) || n == QLatin1String( "std-vga" ) ||
+	    n == QLatin1String( "stdvga" ) || n == QLatin1String( "std_vga" ) )
+		return QStringLiteral( "std" );
+	if( n == QLatin1String( "cirrus-vga" ) )
+		return QStringLiteral( "cirrus" );
+	if( n == QLatin1String( "vmware-svga" ) )
+		return QStringLiteral( "vmware" );
+	if( n == QLatin1String( "virtio-vga" ) )
+		return QStringLiteral( "virtio" );
+	return raw.trimmed();
+}
+
+static bool Video_Ids_Match( const QString &a, const QString &b )
+{
+	if( a.compare( b, Qt::CaseInsensitive ) == 0 )
+		return true;
+	const QString ca = Canonical_Video_Id( a );
+	const QString cb = Canonical_Video_Id( b );
+	return ! ca.isEmpty() && ca.compare( cb, Qt::CaseInsensitive ) == 0;
+}
+
+static void Select_Video_Card_Combo( QComboBox *box, const QString &want )
+{
+	if( ! box )
+		return;
+	if( box->maxCount() < 256 )
+		box->setMaxCount( 256 );
+
+	const QString id = want.trimmed();
+	int index = -1;
+	// Prefer the canonical id (std) over a raw probe alias (VGA).
+	for( int pass = 0; pass < 2 && index < 0; ++pass )
+	{
+		for( int i = 0; i < box->count(); ++i )
+		{
+			const QString data = box->itemData( i, Qt::UserRole ).toString();
+			if( pass == 0 )
+			{
+				if( data.compare( id, Qt::CaseInsensitive ) == 0 ||
+				    data.compare( Canonical_Video_Id( id ), Qt::CaseInsensitive ) == 0 )
+				{
+					index = i;
+					break;
+				}
+			}
+			else if( Video_Ids_Match( data, id ) )
+			{
+				index = i;
+				break;
+			}
+		}
+	}
+	if( index < 0 && ! id.isEmpty() )
+	{
+		for( int i = 0; i < box->count(); ++i )
+		{
+			const QString text = box->itemText( i );
+			if( text.compare( id, Qt::CaseInsensitive ) == 0 ||
+			    text.startsWith( id + QLatin1Char( ' ' ), Qt::CaseInsensitive ) ||
+			    text.startsWith( id + QChar( 0x2014 ), Qt::CaseInsensitive ) ||
+			    Video_Ids_Match( text.section( QLatin1Char( ' ' ), 0, 0 ), id ) )
+			{
+				index = i;
+				break;
+			}
+		}
+	}
+	// Keep a saved card that the combo omitted instead of silently picking
+	// the first list entry and rewriting the VM on Apply.
+	if( index < 0 && ! id.isEmpty() )
+	{
+		box->addItem( id, id );
+		index = box->count() - 1;
+	}
+	if( index >= 0 )
+		box->setCurrentIndex( index );
+	else if( box->count() > 0 )
+		box->setCurrentIndex( 0 );
+}
+
 void Main_Window::Update_VM_Ui(bool update_info_tab)
 {
 	// Do not sync dirty-state on exit — that re-ran Create_VM_From_Ui and often
@@ -3280,6 +3377,11 @@ void Main_Window::Update_VM_Ui(bool update_info_tab)
 		setUpdatesEnabled( true );
 		return;
 	}
+
+	// Keep the editor aligned with the values launch will actually use.
+	tmp_vm->Ensure_Windows_XP_Family_Defaults();
+	tmp_vm->Ensure_OS2_Family_Defaults();
+	tmp_vm->Ensure_ReactOS_Defaults();
 
 	// Machine Name
 	ui.Edit_Machine_Name->setText( tmp_vm->Get_Machine_Name() );
@@ -3462,11 +3564,7 @@ void Main_Window::Update_VM_Ui(bool update_info_tab)
 		ui.CB_Video_Card->addItem( vc.Caption, vc.QEMU_Name );
 	}
 
-	const int video_index = ui.CB_Video_Card->findData( tmp_str );
-	if( video_index >= 0 )
-		ui.CB_Video_Card->setCurrentIndex( video_index );
-	else if( ui.CB_Video_Card->count() > 0 )
-		ui.CB_Video_Card->setCurrentIndex( 0 );
+	Select_Video_Card_Combo( ui.CB_Video_Card, tmp_str );
 
 	const bool reims_only_gpu =
 		tmp_vm->Get_Computer_Type().contains( QLatin1String( "reimsvgpu" ), Qt::CaseInsensitive );
@@ -5944,6 +6042,8 @@ void Main_Window::on_actionExit_triggered()
 
 bool Main_Window::Confirm_Exit()
 {
+	if( AQ_Debug_Control_Active() )
+		return true;
 	if( Settings.value( QStringLiteral( "Confirm_On_Exit" ), QStringLiteral( "yes" ) ).toString() == QLatin1String( "no" ) )
 		return true;
 
@@ -7462,11 +7562,7 @@ void Main_Window::Computer_Type_Changed()
 		}
 	}
 
-	const int video_sel = ui.CB_Video_Card->findData( want_video );
-	if( video_sel >= 0 )
-		ui.CB_Video_Card->setCurrentIndex( video_sel );
-	else if( ui.CB_Video_Card->count() > 0 )
-		ui.CB_Video_Card->setCurrentIndex( 0 );
+	Select_Video_Card_Combo( ui.CB_Video_Card, want_video );
 
 	if( QStandardItemModel *vid_model = qobject_cast<QStandardItemModel*>( ui.CB_Video_Card->model() ) )
 	{
@@ -7474,14 +7570,25 @@ void Main_Window::Computer_Type_Changed()
 		{
 			if( ! cur->isEnabled() )
 			{
+				// Prefer another alias of the saved card before the first enabled row.
+				int alias_ix = -1;
+				int first_enabled = -1;
 				for( int i = 0; i < ui.CB_Video_Card->count(); ++i )
 				{
-					if( vid_model->item( i ) && vid_model->item( i )->isEnabled() )
+					if( ! vid_model->item( i ) || ! vid_model->item( i )->isEnabled() )
+						continue;
+					if( first_enabled < 0 )
+						first_enabled = i;
+					if( Video_Ids_Match( ui.CB_Video_Card->itemData( i ).toString(), want_video ) )
 					{
-						ui.CB_Video_Card->setCurrentIndex( i );
+						alias_ix = i;
 						break;
 					}
 				}
+				if( alias_ix >= 0 )
+					ui.CB_Video_Card->setCurrentIndex( alias_ix );
+				else if( first_enabled >= 0 )
+					ui.CB_Video_Card->setCurrentIndex( first_enabled );
 			}
 		}
 	}
@@ -9983,4 +10090,220 @@ QString Main_Window::Copy_VM_Floppy( const QString &vm_name, const QString &fd_n
 
 		return new_name;
 	}
+}
+
+Virtual_Machine *Main_Window::Debug_Current_VM()
+{
+	return Get_Current_VM();
+}
+
+QList<Virtual_Machine*> *Main_Window::Debug_VM_List()
+{
+	return &VM_List;
+}
+
+int Main_Window::Debug_VM_Count() const
+{
+	return VM_List.count();
+}
+
+QJsonArray Main_Window::Debug_List_VMs() const
+{
+	QJsonArray arr;
+	for( int i = 0; i < VM_List.count(); ++i )
+	{
+		if( ! VM_List[i] )
+			continue;
+		QJsonObject o;
+		o.insert( QStringLiteral( "name" ), VM_List[i]->Get_Machine_Name() );
+		o.insert( QStringLiteral( "xml" ), VM_List[i]->Get_VM_XML_File_Path() );
+		o.insert( QStringLiteral( "computer" ), VM_List[i]->Get_Computer_Type() );
+		arr.append( o );
+	}
+	return arr;
+}
+
+bool Main_Window::Debug_Select_VM( const QString &name_or_path )
+{
+	if( name_or_path.isEmpty() )
+		return false;
+	for( int i = 0; i < ui.Machines_List->count(); ++i )
+	{
+		QListWidgetItem *item = ui.Machines_List->item( i );
+		if( ! item )
+			continue;
+		Virtual_Machine *vm = Get_VM_By_UID( item->data( 256 ).toString() );
+		if( ! vm )
+			continue;
+		if( vm->Get_Machine_Name().compare( name_or_path, Qt::CaseInsensitive ) == 0 ||
+		    QFileInfo( vm->Get_VM_XML_File_Path() ).absoluteFilePath().compare(
+			QFileInfo( name_or_path ).absoluteFilePath(), Qt::CaseInsensitive ) == 0 ||
+		    QFileInfo( vm->Get_VM_XML_File_Path() ).completeBaseName().compare(
+			name_or_path, Qt::CaseInsensitive ) == 0 )
+		{
+			ui.Machines_List->setCurrentItem( item );
+			Update_VM_Ui();
+			return true;
+		}
+	}
+	return false;
+}
+
+QJsonObject Main_Window::Debug_Read_UI() const
+{
+	QJsonObject o;
+	o.insert( QStringLiteral( "name" ), ui.Edit_Machine_Name->text() );
+	o.insert( QStringLiteral( "computer" ), ui.CB_Computer_Type->currentText() );
+	o.insert( QStringLiteral( "machine" ), ui.CB_Machine_Type_Main->currentText() );
+	o.insert( QStringLiteral( "cpu" ), ui.CB_CPU_Type_Main->currentText() );
+	o.insert( QStringLiteral( "ram" ), ui.CB_RAM_Size->currentText() );
+	o.insert( QStringLiteral( "video" ), ui.CB_Video_Card->currentText() );
+	o.insert( QStringLiteral( "video_id" ), ui.CB_Video_Card->currentData( Qt::UserRole ).toString() );
+	{
+		QJsonArray vids;
+		for( int i = 0; i < ui.CB_Video_Card->count(); ++i )
+			vids.append( ui.CB_Video_Card->itemData( i, Qt::UserRole ).toString() );
+		o.insert( QStringLiteral( "video_ids" ), vids );
+	}
+	o.insert( QStringLiteral( "boot_index" ), ui.CB_Boot_Priority->currentIndex() );
+	o.insert( QStringLiteral( "boot" ), ui.CB_Boot_Priority->currentText() );
+	if( Dev_Manager )
+	{
+		o.insert( QStringLiteral( "fd0_enabled" ), Dev_Manager->Floppy1.Get_Enabled() );
+		o.insert( QStringLiteral( "fd0" ), Dev_Manager->Floppy1.Get_File_Name() );
+		o.insert( QStringLiteral( "cd_enabled" ), Dev_Manager->CD_ROM.Get_Enabled() );
+		o.insert( QStringLiteral( "cdrom" ), Dev_Manager->CD_ROM.Get_File_Name() );
+		o.insert( QStringLiteral( "hda_enabled" ), Dev_Manager->HDA.Get_Enabled() );
+		o.insert( QStringLiteral( "hda" ), Dev_Manager->HDA.Get_File_Name() );
+	}
+	Virtual_Machine *vm = const_cast<Main_Window*>( this )->Get_Current_VM();
+	if( vm )
+	{
+		o.insert( QStringLiteral( "saved_boot" ), vm->Get_X86_Boot_Order_Letters() );
+		o.insert( QStringLiteral( "xml" ), vm->Get_VM_XML_File_Path() );
+	}
+	return o;
+}
+
+bool Main_Window::Debug_Set_UI( const QJsonObject &fields, QString *error )
+{
+	if( ! Get_Current_VM() )
+	{
+		if( error ) *error = QStringLiteral( "No VM selected" );
+		return false;
+	}
+
+	if( fields.contains( QStringLiteral( "boot" ) ) )
+	{
+		const QString boot = fields.value( QStringLiteral( "boot" ) ).toString();
+		int index = -1;
+		if( boot.compare( QLatin1String( "Floppy" ), Qt::CaseInsensitive ) == 0 )
+			index = 0;
+		else if( boot.compare( QLatin1String( "HDD" ), Qt::CaseInsensitive ) == 0 )
+			index = 1;
+		else if( boot.compare( QLatin1String( "CDROM" ), Qt::CaseInsensitive ) == 0 ||
+		         boot.compare( QLatin1String( "CD-ROM" ), Qt::CaseInsensitive ) == 0 )
+			index = 2;
+		else if( boot.compare( QLatin1String( "Network" ), Qt::CaseInsensitive ) == 0 )
+			index = 3;
+		else if( boot.compare( QLatin1String( "None" ), Qt::CaseInsensitive ) == 0 )
+			index = 4;
+		if( index < 0 )
+		{
+			if( error ) *error = QStringLiteral( "Unknown boot value" );
+			return false;
+		}
+		ui.CB_Boot_Priority->setCurrentIndex( index );
+		CB_Boot_Priority_currentIndexChanged( index );
+	}
+
+	if( fields.contains( QStringLiteral( "computer" ) ) )
+	{
+		const QString want = fields.value( QStringLiteral( "computer" ) ).toString();
+		int ix = ui.CB_Computer_Type->findText( want );
+		if( ix < 0 )
+		{
+			for( int i = 0; i < ui.CB_Computer_Type->count(); ++i )
+			{
+				if( ui.CB_Computer_Type->itemText( i ).contains( want, Qt::CaseInsensitive ) )
+				{
+					ix = i;
+					break;
+				}
+			}
+		}
+		if( ix < 0 )
+		{
+			if( error ) *error = QStringLiteral( "Computer type not in UI: %1" ).arg( want );
+			return false;
+		}
+		ui.CB_Computer_Type->setCurrentIndex( ix );
+	}
+
+	if( fields.contains( QStringLiteral( "machine" ) ) )
+		ui.CB_Machine_Type_Main->setCurrentText( fields.value( QStringLiteral( "machine" ) ).toString() );
+	if( fields.contains( QStringLiteral( "cpu" ) ) )
+		ui.CB_CPU_Type_Main->setCurrentText( fields.value( QStringLiteral( "cpu" ) ).toString() );
+	if( fields.contains( QStringLiteral( "video" ) ) )
+		ui.CB_Video_Card->setCurrentText( fields.value( QStringLiteral( "video" ) ).toString() );
+	if( fields.contains( QStringLiteral( "ram_mb" ) ) )
+		ui.CB_RAM_Size->setEditText( QString::number( fields.value( QStringLiteral( "ram_mb" ) ).toInt() ) );
+
+	if( Dev_Manager && fields.contains( QStringLiteral( "floppy" ) ) )
+	{
+		const QString path = fields.value( QStringLiteral( "floppy" ) ).toString();
+		Dev_Manager->Floppy1.Set_Enabled( ! path.isEmpty() );
+		Dev_Manager->Floppy1.Set_File_Name( path );
+		VM_Changed();
+	}
+	if( Dev_Manager && fields.contains( QStringLiteral( "cdrom" ) ) )
+	{
+		const QString path = fields.value( QStringLiteral( "cdrom" ) ).toString();
+		Dev_Manager->CD_ROM.Set_Enabled( ! path.isEmpty() );
+		Dev_Manager->CD_ROM.Set_File_Name( path );
+		VM_Changed();
+	}
+	return true;
+}
+
+bool Main_Window::Debug_Apply_And_Save( QString *error )
+{
+	if( ! Get_Current_VM() )
+	{
+		if( error ) *error = QStringLiteral( "No VM selected" );
+		return false;
+	}
+	on_Button_Apply_clicked();
+	Virtual_Machine *vm = Get_Current_VM();
+	if( ! vm || ! QFile::exists( vm->Get_VM_XML_File_Path() ) )
+	{
+		if( error ) *error = QStringLiteral( "Apply/save did not write the VM file" );
+		return false;
+	}
+	return true;
+}
+
+bool Main_Window::Debug_Remove_Current_VM()
+{
+	Virtual_Machine *cur_vm = Get_Current_VM();
+	if( ! cur_vm )
+		return false;
+	const QString removed_path = cur_vm->Get_VM_XML_File_Path();
+	const QString uid = cur_vm->Get_UID();
+	if( ui.Machines_List->currentItem() )
+		ui.Machines_List->takeItem( ui.Machines_List->currentRow() );
+	for( int ix = 0; ix < VM_List.count(); ++ix )
+	{
+		if( VM_List[ix] && VM_List[ix]->Get_UID() == uid )
+		{
+			delete VM_List[ix];
+			VM_List.removeAt( ix );
+			break;
+		}
+	}
+	Forget_VM_In_Library( removed_path );
+	QFile::remove( removed_path );
+	if( VM_List.count() > 0 )
+		Update_VM_Ui();
+	return true;
 }

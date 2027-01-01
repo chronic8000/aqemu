@@ -42,7 +42,7 @@ aqemu_apply_qemu_patches_to() {
 	[[ -f "${src}/meson.build" || -f "${src}/configure" ]] || return 0
 	# Git for Windows checks these out with CRLF, and git apply then
 	# rejects a Unix patch even when the text matches.
-	for f in chardev/char-pipe.c chardev/char-win.c include/chardev/char-win.h scripts/symlink-install-tree.py block/iscsi.c meson.build backends/tpm/tpm_emulator.c qemu-options.hx tests/qtest/tpm-util.c; do
+	for f in chardev/char-pipe.c chardev/char-win.c include/chardev/char-win.h scripts/symlink-install-tree.py block/iscsi.c meson.build backends/tpm/tpm_emulator.c qemu-options.hx tests/qtest/tpm-util.c crypto/cipher-nettle.c.inc; do
 		aqemu_force_lf "${src}/${f}"
 	done
 	shopt -s nullglob
@@ -50,6 +50,9 @@ aqemu_apply_qemu_patches_to() {
 		echo "Applying QEMU patch $(basename "${p}") -> ${src}"
 		norm="$(mktemp)"
 		tr -d '\r' < "${p}" > "${norm}"
+		if [[ -s "${norm}" && -n "$(tail -c1 "${norm}")" ]]; then
+			printf '\n' >> "${norm}"
+		fi
 		if git -C "${src}" apply --check "${norm}" >/dev/null 2>&1; then
 			git -C "${src}" apply "${norm}"
 		elif git -C "${src}" apply --reverse --check "${norm}" >/dev/null 2>&1; then
@@ -63,7 +66,8 @@ aqemu_apply_qemu_patches_to() {
 }
 
 aqemu_apply_qemu_patches() {
-	aqemu_apply_qemu_patches_to "${ROOT}/third_party/qemu"
+	local src="${1:-${QEMU_SRC:-${ROOT}/third_party/qemu}}"
+	aqemu_apply_qemu_patches_to "${src}"
 	# Native Windows Reims builds QEMU from reims-vgpu's vendor tree.
 	if [[ -f "${ROOT}/third_party/reims-vgpu/vendor/qemu/configure" ]]; then
 		aqemu_apply_qemu_patches_to "${ROOT}/third_party/reims-vgpu/vendor/qemu"
@@ -297,8 +301,6 @@ aqemu_qemu_verify_install() {
 			else
 				expect_list+=(x86_64)
 			fi
-			# Also verify the other arch if that binary was installed in this prefix.
-			expect_list+=(aarch64 x86_64)
 			local checked=""
 			for t in "${expect_list[@]}"; do
 				case " $checked " in

@@ -26,6 +26,8 @@
 
 #include <QList>
 #include <QCloseEvent>
+#include <QJsonArray>
+#include <QJsonObject>
 
 #include "VM.h"
 #include "Utils.h"
@@ -93,6 +95,16 @@ class Main_Window: public QMainWindow
         ~Main_Window();
 		/** Add an already-constructed VM to the list UI (takes ownership). */
 		void Add_VM_To_List( Virtual_Machine *vm );
+		/** Off-by-default debug/control helpers. Unused unless --debug-control. */
+		Virtual_Machine *Debug_Current_VM();
+		QList<Virtual_Machine*> *Debug_VM_List();
+		int Debug_VM_Count() const;
+		QJsonArray Debug_List_VMs() const;
+		bool Debug_Select_VM( const QString &name_or_path );
+		QJsonObject Debug_Read_UI() const;
+		bool Debug_Set_UI( const QJsonObject &fields, QString *error );
+		bool Debug_Apply_And_Save( QString *error );
+		bool Debug_Remove_Current_VM();
 		/** Load a .aqemu from its own path and remember that path. */
 		enum VM_Scan_Add { VM_Scan_Added = 0, VM_Scan_Skipped, VM_Scan_Failed };
 		VM_Scan_Add Add_Scanned_VM( const QString &aqemu_path, QString *detail );

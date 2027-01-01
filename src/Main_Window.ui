@@ -657,7 +657,7 @@
                     <number>-1</number>
                    </property>
                    <property name="maxCount">
-                    <number>8</number>
+                    <number>256</number>
                    </property>
                    <property name="sizeAdjustPolicy">
                     <enum>QComboBox::AdjustToMinimumContentsLength</enum>
