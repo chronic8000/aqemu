@@ -1,9 +1,9 @@
 # QEMU Complete Architecture capability map: `applesoc`
 
 - **Architecture Target:** `applesoc`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-applesoc.exe`
-- **Probed At:** 2026-10-25T21:37:31.775040
-- **Fallback Machine Used for Context:** `t8030`
+- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-applesoc.exe`
+- **Probed At:** 2027-01-01T16:29:46.391497
+- **Fallback Machine Used for Context:** `virt`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
 

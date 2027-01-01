@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `mips64`
 
 - **Architecture Target:** `mips64`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install\bin\qemu-system-mips64.exe`
-- **Probed At:** 2026-10-25T21:40:32.775283
+- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_win\qemu-system-mips64.exe`
+- **Probed At:** 2027-01-01T16:29:16.358907
 - **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -253,8 +253,8 @@ Total items listed: 176
 ## 4. Storage Image Formats (`-drive format=help`)
 
 ```text
-Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https iscsi iser luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat
-Supported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https iscsi iser luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat
+Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat
+Supported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat
 ```
 Total items listed: 2
 
@@ -280,9 +280,7 @@ Available chardev backend types:
   null
   dbus
   memory
-  spiceport
   file
-  spicevmc
   socket
   serial
   ringbuf
@@ -297,7 +295,7 @@ Available chardev backend types:
   testdev
   stdio
 ```
-Total items listed: 21
+Total items listed: 19
 
 ## 7. Display Backends (`-display help`)
 
@@ -306,14 +304,13 @@ Available display backend types:
 none
 egl-headless
 curses
-spice-app
 dbus
 
 Some display backends support suboptions, which can be set with
    -display backend,option=value,option=value...
 For a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation.
 ```
-Total items listed: 9
+Total items listed: 8
 
 ## 8. Audio Drivers (`-audiodev help`)
 
@@ -322,10 +319,9 @@ Available audio drivers:
 none
 dbus
 dsound
-spice
 wav
 ```
-Total items listed: 6
+Total items listed: 5
 
 ## 9. Accelerators (`-accel help`)
 

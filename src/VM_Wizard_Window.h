@@ -60,8 +60,19 @@ class VM_Wizard_Window: public QDialog
 		void Select_Appliance();
 		/** Off-by-default debug/control helpers. */
 		void Debug_Next();
+		void Debug_Back();
+		bool Debug_Choose_Method( const QString &method );
 		bool Debug_Select_Computer( const QString &qemu_name );
+		bool Debug_Select_Platform( const QString &name );
+		bool Debug_Select_Arch( const QString &name );
+		bool Debug_Select_Arch_Machine( const QString &name );
+		QStringList Debug_OS_Leaves() const;
+		QStringList Debug_Platform_Leaves() const;
+		QStringList Debug_Arch_Names() const;
+		QStringList Debug_Arch_Machine_Leaves() const;
+		QString Debug_Page_Name() const;
 		QJsonObject Debug_Snapshot() const;
+		bool Debug_Preview_Finish();
 		
 		Virtual_Machine *New_VM;
 		QList<Virtual_Machine*> Extra_Created_VMs;
@@ -361,6 +372,8 @@ class VM_Wizard_Window: public QDialog
 		void Update_Architecture_Page_Chrome();
 		void Update_Guest_Compat_Tip();
 		void Apply_Guest_Hardware_To_New_VM();
+		void Clamp_Guest_Devices_To_Probe();
+		void Reset_Wizard_Firmware();
 		/** Probe-validated default CPU for the selected OS / target (never blind list[0]). */
 		QString Recommended_CPU_Type() const;
 		void Select_Recommended_CPU_In_Combo();

@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `sh4eb`
 
 - **Architecture Target:** `sh4eb`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-sh4eb.exe`
-- **Probed At:** 2026-10-25T21:37:54.319600
+- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-sh4eb.exe`
+- **Probed At:** 2027-01-01T16:29:59.473662
 - **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -31,10 +31,10 @@ Total items listed: 4
 ```text
 Controller/Bridge/Hub devices:
 name "i82378", bus PCI
-name "pci-bridge", bus PCI, desc "Standard PCI Bridge"
-name "pci-bridge-seat", bus PCI, desc "Standard PCI Bridge (multiseat)"
-name "usb-host", bus usb-bus
-name "usb-hub", bus usb-bus
+name "pci-bridge", bus PCI, desc "Standard PCI Bridge", secure
+name "pci-bridge-seat", bus PCI, desc "Standard PCI Bridge (multiseat)", secure
+name "usb-host", bus usb-bus, secure
+name "usb-hub", bus usb-bus, secure
 
 USB devices:
 name "ich9-usb-ehci1", bus PCI
@@ -45,21 +45,21 @@ name "ich9-usb-uhci3", bus PCI
 name "ich9-usb-uhci4", bus PCI
 name "ich9-usb-uhci5", bus PCI
 name "ich9-usb-uhci6", bus PCI
-name "nec-usb-xhci", bus PCI
+name "nec-usb-xhci", bus PCI, secure
 name "pci-ohci", bus PCI, desc "Apple USB Controller"
 name "piix3-usb-uhci", bus PCI
 name "piix4-usb-uhci", bus PCI
-name "qemu-xhci", bus PCI
+name "qemu-xhci", bus PCI, secure
 name "usb-ehci", bus PCI
 
 Storage devices:
 name "am53c974", bus PCI, desc "AMD Am53c974 PCscsi-PCI SCSI adapter"
 name "dc390", bus PCI, desc "Tekram DC-390 SCSI adapter"
 name "emmc", bus sd-bus, desc "eMMC"
-name "ich9-ahci", bus PCI, alias "ahci"
-name "ide-cd", bus IDE, desc "virtual IDE CD-ROM"
+name "ich9-ahci", bus PCI, alias "ahci", secure
+name "ide-cd", bus IDE, desc "virtual IDE CD-ROM", secure
 name "ide-cf", bus IDE, desc "virtual CompactFlash card"
-name "ide-hd", bus IDE, desc "virtual IDE disk"
+name "ide-hd", bus IDE, desc "virtual IDE disk", secure
 name "lsi53c810", bus PCI
 name "lsi53c895a", bus PCI, alias "lsi"
 name "megasas", bus PCI, desc "LSI MegaRAID SAS 1078"
@@ -69,28 +69,28 @@ name "nvme", bus PCI, desc "Non-Volatile Memory Express"
 name "nvme-ns", bus nvme-bus, desc "Virtual NVMe namespace"
 name "nvme-subsys", desc "Virtual NVMe subsystem"
 name "pvscsi", bus PCI
-name "scsi-cd", bus SCSI, desc "virtual SCSI CD-ROM"
-name "scsi-hd", bus SCSI, desc "virtual SCSI disk"
+name "scsi-cd", bus SCSI, desc "virtual SCSI CD-ROM", secure
+name "scsi-hd", bus SCSI, desc "virtual SCSI disk", secure
 name "sd-card", bus sd-bus
 name "sd-card-spi", bus sd-bus, desc "SD SPI"
 name "sdhci-pci", bus PCI
 name "ufs", bus PCI, desc "Universal Flash Storage"
-name "usb-bot", bus usb-bus
-name "usb-storage", bus usb-bus
+name "usb-bot", bus usb-bus, secure
+name "usb-storage", bus usb-bus, secure
 name "usb-uas", bus usb-bus
-name "virtio-blk-device", bus virtio-bus
-name "virtio-blk-pci", bus PCI, alias "virtio-blk"
-name "virtio-blk-pci-non-transitional", bus PCI
-name "virtio-blk-pci-transitional", bus PCI
-name "virtio-scsi-device", bus virtio-bus
-name "virtio-scsi-pci", bus PCI, alias "virtio-scsi"
-name "virtio-scsi-pci-non-transitional", bus PCI
-name "virtio-scsi-pci-transitional", bus PCI
+name "virtio-blk-device", bus virtio-bus, secure
+name "virtio-blk-pci", bus PCI, alias "virtio-blk", secure
+name "virtio-blk-pci-non-transitional", bus PCI, secure
+name "virtio-blk-pci-transitional", bus PCI, secure
+name "virtio-scsi-device", bus virtio-bus, secure
+name "virtio-scsi-pci", bus PCI, alias "virtio-scsi", secure
+name "virtio-scsi-pci-non-transitional", bus PCI, secure
+name "virtio-scsi-pci-transitional", bus PCI, secure
 
 Network devices:
-name "e1000", bus PCI, alias "e1000-82540em", desc "Intel Gigabit Ethernet"
-name "e1000-82544gc", bus PCI, desc "Intel Gigabit Ethernet"
-name "e1000-82545em", bus PCI, desc "Intel Gigabit Ethernet"
+name "e1000", bus PCI, alias "e1000-82540em", desc "Intel Gigabit Ethernet", secure
+name "e1000-82544gc", bus PCI, desc "Intel Gigabit Ethernet", secure
+name "e1000-82545em", bus PCI, desc "Intel Gigabit Ethernet", secure
 name "i82550", bus PCI, desc "Intel i82550 Ethernet"
 name "i82551", bus PCI, desc "Intel i82551 Ethernet"
 name "i82557a", bus PCI, desc "Intel i82557A Ethernet"
@@ -107,56 +107,58 @@ name "i82801", bus PCI, desc "Intel i82801 Ethernet"
 name "ne2k_isa", bus ISA
 name "ne2k_pci", bus PCI
 name "pcnet", bus PCI
-name "rtl8139", bus PCI
+name "rtl8139", bus PCI, secure
 name "tulip", bus PCI
 name "usb-net", bus usb-bus
-name "virtio-net-device", bus virtio-bus
-name "virtio-net-pci", bus PCI, alias "virtio-net"
-name "virtio-net-pci-non-transitional", bus PCI
-name "virtio-net-pci-transitional", bus PCI
+name "virtio-net-device", bus virtio-bus, secure
+name "virtio-net-pci", bus PCI, alias "virtio-net", secure
+name "virtio-net-pci-non-transitional", bus PCI, secure
+name "virtio-net-pci-transitional", bus PCI, secure
 name "vmxnet3", bus PCI, desc "VMWare Paravirtualized Ethernet v3"
 
 Input devices:
-name "ccid-card-emulated", bus ccid-bus, desc "emulated smartcard"
-name "ccid-card-passthru", bus ccid-bus, desc "passthrough smartcard"
+name "ccid-card-emulated", bus ccid-bus, desc "emulated smartcard", secure
+name "ccid-card-passthru", bus ccid-bus, desc "passthrough smartcard", secure
 name "ipoctal232", bus IndustryPack, desc "GE IP-Octal 232 8-channel RS-232 IndustryPack"
 name "isa-parallel", bus ISA
-name "isa-serial", bus ISA
-name "pci-serial", bus PCI
+name "isa-serial", bus ISA, secure
+name "pci-serial", bus PCI, secure
 name "pci-serial-2x", bus PCI
 name "pci-serial-4x", bus PCI
 name "tpci200", bus PCI, desc "TEWS TPCI200 IndustryPack carrier"
 name "usb-braille", bus usb-bus
-name "usb-ccid", bus usb-bus, desc "CCID Rev 1.1 smartcard reader"
-name "usb-kbd", bus usb-bus
-name "usb-mouse", bus usb-bus
+name "usb-ccid", bus usb-bus, desc "CCID Rev 1.1 smartcard reader", secure
+name "usb-kbd", bus usb-bus, secure
+name "usb-mouse", bus usb-bus, secure
 name "usb-serial", bus usb-bus
-name "usb-tablet", bus usb-bus
+name "usb-tablet", bus usb-bus, secure
 name "usb-wacom-tablet", bus usb-bus, desc "QEMU PenPartner Tablet"
-name "virtconsole", bus virtio-serial-bus
-name "virtio-keyboard-device", bus virtio-bus
-name "virtio-keyboard-pci", bus PCI, alias "virtio-keyboard"
-name "virtio-mouse-device", bus virtio-bus
-name "virtio-mouse-pci", bus PCI, alias "virtio-mouse"
-name "virtio-multitouch-device", bus virtio-bus
-name "virtio-multitouch-pci", bus PCI
-name "virtio-serial-device", bus virtio-bus
-name "virtio-serial-pci", bus PCI, alias "virtio-serial"
-name "virtio-serial-pci-non-transitional", bus PCI
-name "virtio-serial-pci-transitional", bus PCI
-name "virtio-tablet-device", bus virtio-bus
-name "virtio-tablet-pci", bus PCI, alias "virtio-tablet"
-name "virtserialport", bus virtio-serial-bus
+name "virtconsole", bus virtio-serial-bus, secure
+name "virtio-keyboard-device", bus virtio-bus, secure
+name "virtio-keyboard-pci", bus PCI, alias "virtio-keyboard", secure
+name "virtio-mouse-device", bus virtio-bus, secure
+name "virtio-mouse-pci", bus PCI, alias "virtio-mouse", secure
+name "virtio-multitouch-device", bus virtio-bus, secure
+name "virtio-multitouch-pci", bus PCI, secure
+name "virtio-serial-device", bus virtio-bus, secure
+name "virtio-serial-pci", bus PCI, alias "virtio-serial", secure
+name "virtio-serial-pci-non-transitional", bus PCI, secure
+name "virtio-serial-pci-transitional", bus PCI, secure
+name "virtio-tablet-device", bus virtio-bus, secure
+name "virtio-tablet-pci", bus PCI, alias "virtio-tablet", secure
+name "virtserialport", bus virtio-serial-bus, secure
 
 Display devices:
 name "ati-vga", bus PCI
-name "bochs-display", bus PCI
+name "bochs-display", bus PCI, secure
 name "cirrus-vga", bus PCI, desc "Cirrus CLGD 54xx VGA"
-name "secondary-vga", bus PCI
+name "secondary-vga", bus PCI, secure
 name "sm501", bus PCI, desc "SM501 Display Controller"
-name "VGA", bus PCI
-name "virtio-gpu-device", bus virtio-bus
-name "virtio-gpu-pci", bus PCI, alias "virtio-gpu"
+name "VGA", bus PCI, secure
+name "virtio-gpu-device", bus virtio-bus, secure
+name "virtio-gpu-gl-device", bus virtio-bus
+name "virtio-gpu-gl-pci", bus PCI, alias "virtio-gpu-gl"
+name "virtio-gpu-pci", bus PCI, alias "virtio-gpu", secure
 
 Sound devices:
 name "AC97", bus PCI, alias "ac97", desc "Intel 82801AA AC97 Audio"
@@ -164,15 +166,15 @@ name "adlib", bus ISA, desc "Yamaha YM3812 (OPL2)"
 name "cs4231a", bus ISA, desc "Crystal Semiconductor CS4231A"
 name "ES1370", bus PCI, alias "es1370", desc "ENSONIQ AudioPCI ES1370"
 name "gus", bus ISA, desc "Gravis Ultrasound GF1"
-name "hda-duplex", bus HDA, desc "HDA Audio Codec, duplex (line-out, line-in)"
-name "hda-micro", bus HDA, desc "HDA Audio Codec, duplex (speaker, microphone)"
-name "hda-output", bus HDA, desc "HDA Audio Codec, output-only (line-out)"
-name "ich9-intel-hda", bus PCI, desc "Intel HD Audio Controller (ich9)"
-name "intel-hda", bus PCI, desc "Intel HD Audio Controller (ich6)"
+name "hda-duplex", bus HDA, desc "HDA Audio Codec, duplex (line-out, line-in)", secure
+name "hda-micro", bus HDA, desc "HDA Audio Codec, duplex (speaker, microphone)", secure
+name "hda-output", bus HDA, desc "HDA Audio Codec, output-only (line-out)", secure
+name "ich9-intel-hda", bus PCI, desc "Intel HD Audio Controller (ich9)", secure
+name "intel-hda", bus PCI, desc "Intel HD Audio Controller (ich6)", secure
 name "sb16", bus ISA, desc "Creative Sound Blaster 16"
 name "usb-audio", bus usb-bus
-name "virtio-sound-device", bus virtio-bus
-name "virtio-sound-pci", bus PCI, alias "virtio-sound", desc "Virtio Sound"
+name "virtio-sound-device", bus virtio-bus, secure
+name "virtio-sound-pci", bus PCI, alias "virtio-sound", desc "Virtio Sound", secure
 
 Misc devices:
 name "ctucan_pci", bus PCI, desc "CTU CAN PCI"
@@ -182,36 +184,38 @@ name "i82374", bus ISA, desc "Intel 82374 DMA controller"
 name "iommu-testdev", bus PCI, desc "A test device for IOMMU"
 name "kvaser_pci", bus PCI, desc "Kvaser PCICANx"
 name "loader", desc "Generic Loader"
-name "mc146818rtc", bus ISA
+name "mc146818rtc", bus ISA, secure
 name "mioe3680_pci", bus PCI, desc "Mioe3680 PCICANx"
 name "pc-testdev", bus ISA
 name "pci-testdev", bus PCI, desc "PCI Test Device"
 name "pcm3680_pci", bus PCI, desc "Pcm3680i PCICANx"
-name "pvpanic-pci", bus PCI
-name "uefi-vars-sysbus", bus System
-name "uefi-vars-x64", bus System
-name "usb-redir", bus usb-bus
-name "virtio-balloon-device", bus virtio-bus
-name "virtio-balloon-pci", bus PCI, alias "virtio-balloon"
-name "virtio-balloon-pci-non-transitional", bus PCI
-name "virtio-balloon-pci-transitional", bus PCI
+name "pvpanic-pci", bus PCI, secure
+name "uefi-vars-sysbus", bus System, secure
+name "uefi-vars-x64", bus System, secure
+name "usb-redir", bus usb-bus, secure
+name "virtio-balloon-device", bus virtio-bus, secure
+name "virtio-balloon-pci", bus PCI, alias "virtio-balloon", secure
+name "virtio-balloon-pci-non-transitional", bus PCI, secure
+name "virtio-balloon-pci-transitional", bus PCI, secure
 name "virtio-crypto-device", bus virtio-bus
 name "virtio-crypto-pci", bus PCI
-name "virtio-iommu-device", bus virtio-bus
-name "virtio-iommu-pci", bus PCI, alias "virtio-iommu"
-name "virtio-rng-device", bus virtio-bus
-name "virtio-rng-pci", bus PCI, alias "virtio-rng"
-name "virtio-rng-pci-non-transitional", bus PCI
-name "virtio-rng-pci-transitional", bus PCI
+name "virtio-iommu-device", bus virtio-bus, secure
+name "virtio-iommu-pci", bus PCI, alias "virtio-iommu", secure
+name "virtio-rng-device", bus virtio-bus, secure
+name "virtio-rng-pci", bus PCI, alias "virtio-rng", secure
+name "virtio-rng-pci-non-transitional", bus PCI, secure
+name "virtio-rng-pci-transitional", bus PCI, secure
+name "virtio-rtc-device", bus virtio-bus, secure
+name "virtio-rtc-pci", bus PCI, secure
 
 Watchdog devices:
-name "i6300esb", bus PCI, desc "Intel 6300ESB"
-name "ib700", bus ISA, desc "iBASE 700"
+name "i6300esb", bus PCI, desc "Intel 6300ESB", secure
+name "ib700", bus ISA, desc "iBASE 700", secure
 
 Uncategorized devices:
 name "ufs-lu", bus ufs-bus, desc "Virtual UFS logical unit"
 ```
-Total items listed: 172
+Total items listed: 176
 
 ## 4. Storage Image Formats (`-drive format=help`)
 
@@ -230,10 +234,9 @@ stream
 dgram
 hubport
 tap
-passt
 user
 ```
-Total items listed: 8
+Total items listed: 7
 
 ## 6. Character Device Backends (`-chardev help`)
 
@@ -250,9 +253,9 @@ Available chardev backend types:
   socket
   serial
   ringbuf
-  qemu-vdagent
   pipe
   hub
+  qemu-vdagent
   vc
   testdev
   udp
@@ -285,10 +288,11 @@ Available audio drivers:
 none
 dbus
 dsound
+jack
 spice
 wav
 ```
-Total items listed: 6
+Total items listed: 7
 
 ## 9. Accelerators (`-accel help`)
 
@@ -321,6 +325,8 @@ List of user creatable objects:
   iothread
   main-loop
   memory-backend-ram
+  monitor-hmp
+  monitor-qmp
   qtest
   rng-builtin
   rng-egd
@@ -331,7 +337,7 @@ List of user creatable objects:
   tls-creds-psk
   tls-creds-x509
 ```
-Total items listed: 29
+Total items listed: 31
 
 ## AQEMU Wizard Rules for this Architecture
 

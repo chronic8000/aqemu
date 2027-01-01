@@ -282,10 +282,16 @@ class Debug_Session
 				return Op_Wizard_Select_Computer( cmd );
 			if( op == QLatin1String( "wizard_next" ) )
 				return Op_Wizard_Next();
+			if( op == QLatin1String( "wizard_back" ) )
+				return Op_Wizard_Back();
 			if( op == QLatin1String( "wizard_snapshot" ) )
 				return Op_Wizard_Snapshot();
+			if( op == QLatin1String( "wizard_preview" ) )
+				return Op_Wizard_Preview();
 			if( op == QLatin1String( "close_wizard" ) )
 				return Op_Close_Wizard();
+			if( op == QLatin1String( "wizard_walk" ) )
+				return Op_Wizard_Walk( cmd );
 			if( op == QLatin1String( "create_test_vm" ) )
 				return Op_Create_Test_VM( cmd );
 			if( op == QLatin1String( "select_vm" ) )
@@ -400,11 +406,33 @@ class Debug_Session
 			return o;
 		}
 
+		QJsonObject Op_Wizard_Back()
+		{
+			if( ! wizard )
+				return Fail( QStringLiteral( "wizard_back" ), QStringLiteral( "Wizard not open" ) );
+			wizard->Debug_Back();
+			QApplication::processEvents();
+			QJsonObject o = Ok( QStringLiteral( "wizard_back" ) );
+			o.insert( QStringLiteral( "snapshot" ), wizard->Debug_Snapshot() );
+			return o;
+		}
+
 		QJsonObject Op_Wizard_Snapshot()
 		{
 			if( ! wizard )
 				return Fail( QStringLiteral( "wizard_snapshot" ), QStringLiteral( "Wizard not open" ) );
 			QJsonObject o = Ok( QStringLiteral( "wizard_snapshot" ) );
+			o.insert( QStringLiteral( "snapshot" ), wizard->Debug_Snapshot() );
+			return o;
+		}
+
+		QJsonObject Op_Wizard_Preview()
+		{
+			if( ! wizard )
+				return Fail( QStringLiteral( "wizard_preview" ), QStringLiteral( "Wizard not open" ) );
+			const bool preview_ok = wizard->Debug_Preview_Finish();
+			QJsonObject o = Ok( QStringLiteral( "wizard_preview" ) );
+			o.insert( QStringLiteral( "finish_preview" ), preview_ok );
 			o.insert( QStringLiteral( "snapshot" ), wizard->Debug_Snapshot() );
 			return o;
 		}
@@ -418,6 +446,153 @@ class Debug_Session
 				wizard = nullptr;
 			}
 			return Ok( QStringLiteral( "close_wizard" ) );
+		}
+
+		QJsonObject Walk_One_Route( const QString &kind, const QString &name )
+		{
+			QJsonObject row;
+			row.insert( QStringLiteral( "kind" ), kind );
+			row.insert( QStringLiteral( "name" ), name );
+			wizard->Debug_Next();
+			QApplication::processEvents();
+			QString page = wizard->Debug_Page_Name();
+			const bool confirmed = page == QLatin1String( "Architecture" )
+				|| page == QLatin1String( "Confirm QEMU system" );
+			if( confirmed )
+			{
+				const bool preview_ok = wizard->Debug_Preview_Finish();
+				row.insert( QStringLiteral( "finish_preview" ), preview_ok );
+			}
+			const QJsonObject snap = wizard->Debug_Snapshot();
+			row.insert( QStringLiteral( "snapshot" ), snap );
+			page = snap.value( QStringLiteral( "page" ) ).toString();
+			row.insert( QStringLiteral( "confirmed" ), confirmed );
+			if( ! confirmed )
+				row.insert( QStringLiteral( "stopped_on" ), page );
+			for( int guard = 0; guard < 8; ++guard )
+			{
+				const QString now = wizard->Debug_Page_Name();
+				if( now == QLatin1String( "Guest Operating System" )
+				    || now == QLatin1String( "System / Machine Platform" )
+				    || now == QLatin1String( "Select Machine" )
+				    || now == QLatin1String( "CPU Architecture" ) )
+					break;
+				wizard->Debug_Back();
+				QApplication::processEvents();
+			}
+			return row;
+		}
+
+		QJsonObject Op_Wizard_Walk( const QJsonObject &cmd )
+		{
+			Q_UNUSED( cmd );
+			if( ! window )
+				return Fail( QStringLiteral( "wizard_walk" ), QStringLiteral( "Main window missing" ) );
+
+			QJsonArray routes;
+			int confirmed = 0;
+			int stopped = 0;
+
+			auto open_fresh = [ this ]()
+			{
+				if( wizard )
+				{
+					wizard->close();
+					delete wizard;
+					wizard = nullptr;
+				}
+				wizard = new VM_Wizard_Window( window );
+				wizard->Set_VM_List( window->Debug_VM_List() );
+				wizard->show();
+				QApplication::processEvents();
+			};
+
+			open_fresh();
+			wizard->Debug_Choose_Method( QStringLiteral( "os" ) );
+			wizard->Debug_Next();
+			QApplication::processEvents();
+			const QStringList os_leaves = wizard->Debug_OS_Leaves();
+			for( int i = 0; i < os_leaves.count(); ++i )
+			{
+				wizard->Select_Guest_OS( os_leaves.at( i ) );
+				QApplication::processEvents();
+				QJsonObject row = Walk_One_Route( QStringLiteral( "os" ), os_leaves.at( i ) );
+				if( row.value( QStringLiteral( "confirmed" ) ).toBool() )
+					confirmed++;
+				else
+					stopped++;
+				routes.append( row );
+			}
+
+			open_fresh();
+			wizard->Debug_Choose_Method( QStringLiteral( "platform" ) );
+			wizard->Debug_Next();
+			QApplication::processEvents();
+			const QStringList plat_leaves = wizard->Debug_Platform_Leaves();
+			for( int i = 0; i < plat_leaves.count(); ++i )
+			{
+				if( ! wizard->Debug_Select_Platform( plat_leaves.at( i ) ) )
+				{
+					QJsonObject row;
+					row.insert( QStringLiteral( "kind" ), QStringLiteral( "platform" ) );
+					row.insert( QStringLiteral( "name" ), plat_leaves.at( i ) );
+					row.insert( QStringLiteral( "confirmed" ), false );
+					row.insert( QStringLiteral( "stopped_on" ), QStringLiteral( "platform leaf not found" ) );
+					stopped++;
+					routes.append( row );
+					continue;
+				}
+				QApplication::processEvents();
+				QJsonObject row = Walk_One_Route( QStringLiteral( "platform" ), plat_leaves.at( i ) );
+				if( row.value( QStringLiteral( "confirmed" ) ).toBool() )
+					confirmed++;
+				else
+					stopped++;
+				routes.append( row );
+			}
+
+			open_fresh();
+			wizard->Debug_Choose_Method( QStringLiteral( "arch" ) );
+			wizard->Debug_Next();
+			QApplication::processEvents();
+			const QStringList arches = wizard->Debug_Arch_Names();
+			for( int a = 0; a < arches.count(); ++a )
+			{
+				if( ! wizard->Debug_Select_Arch( arches.at( a ) ) )
+					continue;
+				wizard->Debug_Next();
+				QApplication::processEvents();
+				const QStringList machines = wizard->Debug_Arch_Machine_Leaves();
+				for( int m = 0; m < machines.count(); ++m )
+				{
+					if( ! wizard->Debug_Select_Arch_Machine( machines.at( m ) ) )
+						continue;
+					QApplication::processEvents();
+					const QString route_name = arches.at( a ) + QLatin1String( " / " ) + machines.at( m );
+					QJsonObject row = Walk_One_Route( QStringLiteral( "arch" ), route_name );
+					if( row.value( QStringLiteral( "confirmed" ) ).toBool() )
+						confirmed++;
+					else
+						stopped++;
+					routes.append( row );
+				}
+				wizard->Debug_Back();
+				QApplication::processEvents();
+			}
+
+			if( wizard )
+			{
+				wizard->close();
+				delete wizard;
+				wizard = nullptr;
+			}
+
+			QJsonObject o = Ok( QStringLiteral( "wizard_walk" ) );
+			o.insert( QStringLiteral( "route_count" ), routes.count() );
+			o.insert( QStringLiteral( "confirmed" ), confirmed );
+			o.insert( QStringLiteral( "stopped" ), stopped );
+			o.insert( QStringLiteral( "routes" ), routes );
+			return o;
 		}
 
 		QJsonObject Op_Create_Test_VM( const QJsonObject &cmd )

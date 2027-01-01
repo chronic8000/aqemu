@@ -1864,7 +1864,13 @@ QString System_Info::Sanitize_Video_Card( const QString &computer_type, const QS
 	if( computer_type.contains( QLatin1String( "reims" ), Qt::CaseInsensitive ) )
 	{
 		if( video_card.trimmed().isEmpty() )
+		{
+#ifdef Q_OS_WIN
+			return QStringLiteral( "apple-gfx-pci" );
+#else
 			return QStringLiteral( "reims-vgpu-pci" );
+#endif
+		}
 		return video_card.trimmed();
 	}
 

@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `reims`
 
 - **Architecture Target:** `reims`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-reims.exe`
-- **Probed At:** 2026-10-25T21:37:47.370158
+- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\build_woa\qemu-system-reims.exe`
+- **Probed At:** 2027-01-01T16:29:55.324681
 - **Fallback Machine Used for Context:** `q35`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -467,12 +467,15 @@ name "virtserialport", bus virtio-serial-bus
 name "vmmouse", bus ISA
 
 Display devices:
+name "apple-gfx-iosurface-pci", bus PCI, desc "macOS Paravirtualized Graphics IOSurface Mapper"
 name "apple-gfx-pci", bus PCI, desc "macOS Paravirtualized Graphics PCI Display Controller"
 name "ati-vga", bus PCI
 name "bochs-display", bus PCI
 name "cirrus-vga", bus PCI, desc "Cirrus CLGD 54xx VGA"
 name "isa-cirrus-vga", bus ISA
 name "isa-vga", bus ISA
+name "qxl", bus PCI, desc "Spice QXL GPU (secondary)"
+name "qxl-vga", bus PCI, desc "Spice QXL GPU (primary, vga compatible)"
 name "ramfb", bus System, desc "ram framebuffer standalone device"
 name "reims-vgpu-pci", bus PCI, desc "macOS Paravirtualized Graphics PCI Display Controller"
 name "secondary-vga", bus PCI
@@ -502,6 +505,10 @@ Misc devices:
 name "acpi-erst", bus PCI, desc "ACPI Error Record Serialization Table (ERST) device"
 name "amd-iommu", bus System, desc "AMD IOMMU (AMD-Vi) DMA Remapping device"
 name "AMDVI-PCI", bus PCI, desc "AMD IOMMU (AMD-Vi) DMA Remapping device"
+name "apple-m2scaler", bus virtio-bus
+name "apple-m2scaler-pci", bus PCI, desc "macOS Paravirtualized M2 Scaler"
+name "apple-videotoolbox", bus virtio-bus
+name "apple-videotoolbox-pci", bus PCI, desc "macOS Paravirtualized VideoToolbox"
 name "ctucan_pci", bus PCI, desc "CTU CAN PCI"
 name "edu", bus PCI
 name "guest-loader", desc "Guest Loader"
@@ -522,6 +529,8 @@ name "pcm3680_pci", bus PCI, desc "Pcm3680i PCICANx"
 name "pvpanic", bus ISA
 name "pvpanic-pci", bus PCI
 name "smbus-ipmi", bus i2c-bus
+name "tpm-crb"
+name "tpm-tis", bus ISA
 name "uefi-vars-sysbus", bus System
 name "uefi-vars-x64", bus System
 name "usb-redir", bus usb-bus
@@ -750,13 +759,13 @@ name "pci-ipmi-kcs", bus PCI, desc "PCI IPMI KCS"
 name "sp-mem", desc "SPM (Specific Purpose Memory) device"
 name "ufs-lu", bus ufs-bus, desc "Virtual UFS logical unit"
 ```
-Total items listed: 417
+Total items listed: 426
 
 ## 4. Storage Image Formats (`-drive format=help`)
 
 ```text
-Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat
-Supported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat
+Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https iscsi iser luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat
+Supported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https iscsi iser luks nbd nfs null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access ssh throttle vdi vhdx vmdk vpc vvfat
 ```
 Total items listed: 2
 
@@ -778,6 +787,7 @@ Total items listed: 7
 ```text
 Available chardev backend types: 
   ringbuf
+  spicevmc
   mux
   pipe
   qemu-vdagent
@@ -786,6 +796,7 @@ Available chardev backend types:
   msmouse
   console
   socket
+  spiceport
   vc
   dbus
   memory
@@ -796,7 +807,7 @@ Available chardev backend types:
   stdio
   testdev
 ```
-Total items listed: 19
+Total items listed: 21
 
 ## 7. Display Backends (`-display help`)
 
@@ -805,13 +816,14 @@ Available display backend types:
 none
 egl-headless
 curses
+spice-app
 dbus
 
 Some display backends support suboptions, which can be set with
    -display backend,option=value,option=value...
 For a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation.
 ```
-Total items listed: 8
+Total items listed: 9
 
 ## 8. Audio Drivers (`-audiodev help`)
 
@@ -820,9 +832,10 @@ Available audio drivers:
 none
 dbus
 dsound
+spice
 wav
 ```
-Total items listed: 5
+Total items listed: 6
 
 ## 9. Accelerators (`-accel help`)
 

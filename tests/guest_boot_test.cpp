@@ -13,6 +13,28 @@ void AQDebug( const QString &, const QString & )
 {
 }
 
+/* Guest_Boot.cpp asks the host which audio drivers QEMU can actually open.
+   The full Utils.cpp is not linked into this test. */
+bool AQ_Audio_Host_Can_Use( const QString &driver )
+{
+	const QString d = driver.trimmed().toLower();
+#ifdef Q_OS_WIN
+	if( d == QLatin1String( "alsa" ) || d == QLatin1String( "oss" )
+	    || d == QLatin1String( "pa" ) || d == QLatin1String( "pipewire" )
+	    || d == QLatin1String( "jack" ) || d == QLatin1String( "sndio" )
+	    || d == QLatin1String( "coreaudio" ) )
+		return false;
+#if defined(_M_ARM64) || defined(__aarch64__)
+	if( d == QLatin1String( "sdl" ) )
+		return false;
+#endif
+	return true;
+#else
+	Q_UNUSED( d );
+	return true;
+#endif
+}
+
 /* The real constructor lives in VM_Devices.cpp, which pulls the rest of the VM. */
 Available_Devices::Available_Devices()
 {

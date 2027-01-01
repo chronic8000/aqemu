@@ -1,8 +1,8 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\third_party\\qemu-install-arm64\\bin\\qemu-system-applesoc.exe",
+  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\build_woa\\qemu-system-applesoc.exe",
   "architecture": "applesoc",
-  "probed_at": "2026-10-25T21:37:31.775040",
-  "fallback_machine": "t8030",
+  "probed_at": "2027-01-01T16:29:46.391497",
+  "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",
     "ast1030-evb          Aspeed AST1030 MiniBMC (Cortex-M4)",

@@ -937,6 +937,19 @@ IF( EXISTS "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3" )
 		DESTINATION share/aqemu/qemu_probe_full_v3
 		FILES_MATCHING PATTERN "*.json" )
 ENDIF()
+IF( EXISTS "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3_x64" )
+	ADD_CUSTOM_COMMAND( TARGET aqemu POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E make_directory
+			"$<TARGET_FILE_DIR:aqemu>/qemu_probe_full_v3_x64"
+		COMMAND ${CMAKE_COMMAND} -E copy_directory
+			"${CMAKE_SOURCE_DIR}/qemu_probe_full_v3_x64"
+			"$<TARGET_FILE_DIR:aqemu>/qemu_probe_full_v3_x64"
+		COMMENT "Bundle qemu_probe_full_v3_x64 for x64 QEMU option lists"
+	)
+	INSTALL( DIRECTORY "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3_x64/"
+		DESTINATION share/aqemu/qemu_probe_full_v3_x64
+		FILES_MATCHING PATTERN "*.json" )
+ENDIF()
 
 # Install files
 INSTALL( TARGETS aqemu DESTINATION bin )

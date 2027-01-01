@@ -113,6 +113,10 @@ static QStringList Json_String_Or_Array( const QJsonObject &obj, const QString &
 	return def;
 }
 
+static bool Wizard_Name_Is_iOS( const QString &name );
+static bool Wizard_QEMU_Binary_Present( const QString &qemu_name );
+static QString Wizard_QEMU_Name_From_Arch_Label( const QString &label );
+
 VM_Wizard_Window::VM_Wizard_Window( QWidget *parent )
 	: QDialog(parent)
 {
@@ -957,6 +961,9 @@ void VM_Wizard_Window::Populate_Arch_List()
 	for( int i = 0; i < arches.size(); ++i )
 	{
 		const QString name = arches.at( i ).toString();
+		const QString bin = Wizard_QEMU_Name_From_Arch_Label( name );
+		if( ! bin.isEmpty() && ! Wizard_QEMU_Binary_Present( bin ) )
+			continue;
 		List_Arch->addItem( name );
 		seen.insert( name );
 	}
@@ -979,6 +986,9 @@ void VM_Wizard_Window::Populate_Arch_List()
 	{
 		if( ! seen.contains( t ) )
 		{
+			const QString bin = Wizard_QEMU_Name_From_Arch_Label( t );
+			if( ! bin.isEmpty() && ! Wizard_QEMU_Binary_Present( bin ) )
+				continue;
 			List_Arch->addItem( t );
 			seen.insert( t );
 			int p1 = t.indexOf( '(' );
@@ -1012,6 +1022,8 @@ void VM_Wizard_Window::Populate_Arch_List()
 			if( ! qn.startsWith( QLatin1String( "qemu-system-" ) ) )
 				continue;
 			const QString target = qn.mid( QStringLiteral( "qemu-system-" ).size() );
+			if( ! Wizard_QEMU_Binary_Present( qn ) )
+				continue;
 			QString display = target_to_display.value( target );
 			if( display.isEmpty() )
 				display = target;
@@ -1061,6 +1073,9 @@ void VM_Wizard_Window::Ensure_Machine_Catalog()
 	}
 
 	QStringList catalogPaths;
+	const QString probe_dir = QEMU_Probe_Catalog::Probe_Directory();
+	if( ! probe_dir.isEmpty() )
+		catalogPaths << probe_dir;
 	catalogPaths << QCoreApplication::applicationDirPath() + "/qemu_probe_full_v3"
 	             << QCoreApplication::applicationDirPath() + "/qemu_machine_catalog.json"
 	             << QCoreApplication::applicationDirPath() + "/../docs/qemu_machine_catalog.json"
@@ -1387,6 +1402,17 @@ bool VM_Wizard_Window::Ensure_Emulator_Ready()
 
 	if( ! All_Systems.isEmpty() )
 	{
+		const QMap<QString, QString> bins = Current_Emulator.Get_Binary_Files();
+		for( QMap<QString, Available_Devices>::iterator it = All_Systems.begin(); it != All_Systems.end(); )
+		{
+			const QString path = bins.value( it.key() );
+			const bool present = ( ! path.isEmpty() && QFile::exists( path ) )
+				|| Wizard_QEMU_Binary_Present( it.key() );
+			if( ! present )
+				it = All_Systems.erase( it );
+			else
+				++it;
+		}
 		ui.CB_Computer_Type->blockSignals( true );
 		ui.CB_Computer_Type->clear();
 		for( QMap<QString, Available_Devices>::const_iterator it = All_Systems.constBegin(); it != All_Systems.constEnd(); ++it )
@@ -1589,6 +1615,8 @@ bool VM_Wizard_Window::Apply_Selected_Computer_Type( const QString &target )
 	QEMU_Probe_Catalog::Merge_Into( All_Systems[ qemu_name ] );
 	Current_Devices = &All_Systems[ qemu_name ];
 	New_VM->Set_Computer_Type( Current_Devices->System.QEMU_Name );
+	if( ! Current_Devices->System.QEMU_Name.contains( QLatin1String( "applesoc" ), Qt::CaseInsensitive ) )
+		New_VM->Use_Apple_SoC_Profile( false );
 	// Keep Selected_Target aligned with the resolved binary (not a fuzzy partial)
 	Selected_Target = Current_Devices->System.QEMU_Name;
 	Selected_Target.remove( QStringLiteral( "qemu-system-" ) );
@@ -1690,6 +1718,8 @@ void VM_Wizard_Window::Apply_Platform_Binding( const QString &platform_display )
 	Guest_NIC_Model = caps.default_nic.isEmpty() ? QStringLiteral( "e1000" ) : caps.default_nic;
 	Apply_Sound_Preset( caps.default_sound );
 	Guest_Use_VirtIO_Extras = caps.prefer_virtio && caps.allow_virtio_extras;
+	Reset_Wizard_Firmware();
+	Clamp_Guest_Devices_To_Probe();
 }
 
 void VM_Wizard_Window::Apply_Sound_Preset( const QString &preset )
@@ -1733,10 +1763,362 @@ void VM_Wizard_Window::Apply_Sound_Preset( const QString &preset )
 		Guest_Sound.Audio_HDA = true;
 }
 
+void VM_Wizard_Window::Reset_Wizard_Firmware()
+{
+	if( ! New_VM )
+		return;
+	New_VM->Use_UEFI( false );
+	New_VM->Set_UEFI_CODE_File( QString() );
+	New_VM->Set_UEFI_VARS_File( QString() );
+}
+
+static bool Device_List_Has( const QList<Device_Map> &list, const QString &name )
+{
+	if( name.trimmed().isEmpty() )
+		return false;
+	for( int i = 0; i < list.count(); ++i )
+	{
+		if( list[i].QEMU_Name.compare( name, Qt::CaseInsensitive ) == 0 )
+			return true;
+	}
+	return false;
+}
+
+// Probe machine help lists versioned ids such as pc-i440fx-9.2 and q35-9.2.
+// AQEMU stores the short names pc and q35, which still launch on those binaries.
+static bool Machine_List_Has( const QList<Device_Map> &list, const QString &name )
+{
+	if( Device_List_Has( list, name ) )
+		return true;
+	const QString want = name.trimmed().toLower();
+	if( want.isEmpty() )
+		return false;
+	const bool want_pc = want == QLatin1String( "pc" ) || want == QLatin1String( "pc-i440fx" )
+		|| want.startsWith( QLatin1String( "pc-i440fx-" ) );
+	const bool want_q35 = want == QLatin1String( "q35" ) || want.startsWith( QLatin1String( "q35-" ) );
+	if( ! want_pc && ! want_q35 )
+		return false;
+	for( int i = 0; i < list.count(); ++i )
+	{
+		const QString id = list[i].QEMU_Name.trimmed().toLower();
+		if( want_pc && ( id == QLatin1String( "pc" ) || id == QLatin1String( "pc-i440fx" )
+		                 || id.startsWith( QLatin1String( "pc-i440fx-" ) ) ) )
+			return true;
+		if( want_q35 && ( id == QLatin1String( "q35" ) || id.startsWith( QLatin1String( "q35-" ) ) ) )
+			return true;
+	}
+	return false;
+}
+
+static bool Wizard_Name_Is_iOS( const QString &name )
+{
+	const QString n = name.trimmed();
+	return n.compare( QLatin1String( "iOS" ), Qt::CaseInsensitive ) == 0
+		|| n.startsWith( QLatin1String( "iOS " ), Qt::CaseInsensitive )
+		|| n.startsWith( QLatin1String( "iOS(" ), Qt::CaseInsensitive );
+}
+
+static bool Wizard_QEMU_Binary_Present( const QString &qemu_name )
+{
+	QString exe = qemu_name.trimmed();
+	if( exe.isEmpty() )
+		return false;
+	if( ! exe.endsWith( QLatin1String( ".exe" ), Qt::CaseInsensitive ) )
+		exe += QLatin1String( ".exe" );
+	const QString app_dir = QCoreApplication::applicationDirPath();
+	if( QFile::exists( QDir( app_dir ).filePath( exe ) ) )
+		return true;
+	const QString bundled = AQ_Get_Bundled_QEMU_Dir();
+	return ! bundled.isEmpty() && QFile::exists( QDir( bundled ).filePath( exe ) );
+}
+
+static QString Wizard_QEMU_Name_From_Arch_Label( const QString &label )
+{
+	const int p1 = label.indexOf( QLatin1Char( '(' ) );
+	const int p2 = label.indexOf( QLatin1Char( ')' ) );
+	if( p1 > 0 && p2 > p1 )
+	{
+		const QString bin = label.mid( p1 + 1, p2 - p1 - 1 ).trimmed();
+		if( bin.startsWith( QLatin1String( "qemu-system-" ) ) )
+			return bin;
+	}
+	return QString();
+}
+
+static QString Reims_Video_For_Probe( const QMap<QString, Available_Devices> &systems )
+{
+	Q_UNUSED( systems );
+	const QString computer = QStringLiteral( "qemu-system-reimsvgpu" );
+	Available_Devices probe;
+	QList<Device_Map> video;
+	if( QEMU_Probe_Catalog::Load_Architecture( computer, probe ) )
+		video = probe.Video_Card_List;
+#ifdef Q_OS_WIN
+	// Native Windows Reims launch uses apple-gfx-pci when that binary lists it.
+	if( Device_List_Has( video, QStringLiteral( "apple-gfx-pci" ) ) )
+		return QStringLiteral( "apple-gfx-pci" );
+#endif
+	if( Device_List_Has( video, QStringLiteral( "reims-vgpu-pci" ) ) )
+		return QStringLiteral( "reims-vgpu-pci" );
+	if( Device_List_Has( video, QStringLiteral( "apple-gfx-pci" ) ) )
+		return QStringLiteral( "apple-gfx-pci" );
+	return QStringLiteral( "reims-vgpu-pci" );
+}
+
+static QString First_Listed_Device( const QList<Device_Map> &list, const QStringList &prefer )
+{
+	for( int i = 0; i < prefer.count(); ++i )
+	{
+		if( Device_List_Has( list, prefer.at( i ) ) )
+			return prefer.at( i );
+	}
+	if( ! list.isEmpty() )
+		return list.first().QEMU_Name;
+	return QString();
+}
+
+void VM_Wizard_Window::Clamp_Guest_Devices_To_Probe()
+{
+	if( ! New_VM )
+		return;
+
+	QString qemu_name = New_VM->Get_Computer_Type();
+	if( qemu_name.isEmpty() && ! Selected_Target.isEmpty() )
+		qemu_name = QStringLiteral( "qemu-system-" ) + Selected_Target;
+	if( qemu_name.isEmpty() )
+		return;
+	if( ! All_Systems.contains( qemu_name ) )
+	{
+		Available_Devices created;
+		created.System.QEMU_Name = qemu_name;
+		All_Systems.insert( qemu_name, created );
+	}
+	if( All_Systems[ qemu_name ].System.QEMU_Name.isEmpty() )
+		All_Systems[ qemu_name ].System.QEMU_Name = qemu_name;
+	QEMU_Probe_Catalog::Merge_Into( All_Systems[ qemu_name ] );
+	const Available_Devices &ad = All_Systems[ qemu_name ];
+	const bool apple_soc = qemu_name.contains( QLatin1String( "applesoc" ), Qt::CaseInsensitive );
+	if( ! apple_soc && New_VM->Use_Apple_SoC_Profile() )
+		New_VM->Use_Apple_SoC_Profile( false );
+
+	QString machine = New_VM->Get_Machine_Type();
+	if( machine.isEmpty() )
+		machine = Selected_Machine_Id;
+	const QString machine_base = machine.section( QLatin1Char( ',' ), 0, 0 );
+	if( ! machine_base.isEmpty() && ! ad.Machine_List.isEmpty()
+	    && ! Machine_List_Has( ad.Machine_List, machine_base ) )
+	{
+		const QString repl = First_Listed_Device( ad.Machine_List,
+			QStringList() << Selected_Machine_Id << QStringLiteral( "virt" )
+			              << QStringLiteral( "q35" ) << QStringLiteral( "pc" ) );
+		if( ! repl.isEmpty() )
+		{
+			Selected_Machine_Id = repl;
+			New_VM->Set_Machine_Type( repl );
+		}
+	}
+
+	QString cpu = New_VM->Get_CPU_Type().trimmed();
+	const bool cpu_host = cpu.compare( QLatin1String( "host" ), Qt::CaseInsensitive ) == 0;
+#ifdef Q_OS_WIN
+	const bool host_cpu_ok = false;
+#else
+	const bool host_cpu_ok = true;
+#endif
+	if( cpu_host && ( ! host_cpu_ok || ! Device_List_Has( ad.CPU_List, QStringLiteral( "host" ) ) ) )
+		cpu.clear();
+	if( ! cpu.isEmpty() && ! ad.CPU_List.isEmpty() )
+	{
+		QString listed;
+		for( int i = 0; i < ad.CPU_List.count(); ++i )
+		{
+			if( ad.CPU_List[i].QEMU_Name.compare( cpu, Qt::CaseInsensitive ) == 0 )
+			{
+				listed = ad.CPU_List[i].QEMU_Name;
+				break;
+			}
+		}
+		cpu = listed;
+	}
+	if( cpu.isEmpty() )
+	{
+		cpu = Recommended_CPU_Type();
+		if( cpu.compare( QLatin1String( "host" ), Qt::CaseInsensitive ) == 0
+		    && ( ! host_cpu_ok || ! Device_List_Has( ad.CPU_List, QStringLiteral( "host" ) ) ) )
+			cpu.clear();
+		if( cpu.isEmpty() || ( ! ad.CPU_List.isEmpty() && ! Device_List_Has( ad.CPU_List, cpu ) ) )
+			cpu = First_Listed_Device( ad.CPU_List,
+				QStringList() << QStringLiteral( "max" ) << QStringLiteral( "qemu64" )
+				              << QStringLiteral( "pentium2" ) << QStringLiteral( "any" ) );
+		if( ! cpu.isEmpty() )
+			New_VM->Set_CPU_Type( cpu );
+	}
+	else if( cpu != New_VM->Get_CPU_Type() )
+		New_VM->Set_CPU_Type( cpu );
+
+	if( apple_soc )
+	{
+		// Inferno Apple SoC has an onboard display. Do not copy a PC video card onto it.
+		New_VM->Set_Video_Card( QString() );
+		Guest_Video_Card = QStringLiteral( "none" );
+	}
+
+	// Prefer the probe file for this binary. The in-memory device list can still
+	// hold a previous guest's std/cg3 card when the catalog merge did not replace it.
+	Available_Devices probe_video;
+	const bool have_probe_video = QEMU_Probe_Catalog::Load_Architecture( qemu_name, probe_video );
+	const QList<Device_Map> &video_list = have_probe_video
+		? probe_video.Video_Card_List
+		: ad.Video_Card_List;
+
+	QString video = New_VM->Get_Video_Card().trimmed();
+	if( video.isEmpty() )
+		video = Guest_Video_Card.trimmed();
+	if( ! apple_soc )
+	{
+		auto video_listed = [ & ]( const QString &name ) -> bool {
+			if( name.trimmed().isEmpty() )
+				return false;
+			if( Device_List_Has( video_list, name ) )
+				return true;
+			QString canon = name;
+			if( name.compare( QLatin1String( "std" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "VGA" );
+			else if( name.compare( QLatin1String( "VGA" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "std" );
+			else if( name.compare( QLatin1String( "qxl" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "qxl-vga" );
+			else if( name.compare( QLatin1String( "qxl-vga" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "qxl" );
+			else if( name.compare( QLatin1String( "virtio" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "virtio-vga" );
+			else if( name.compare( QLatin1String( "virtio-vga" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "virtio" );
+			else if( name.compare( QLatin1String( "cirrus" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "cirrus-vga" );
+			else if( name.compare( QLatin1String( "cirrus-vga" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "cirrus" );
+			else if( name.compare( QLatin1String( "virtio-gpu-pci" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "virtio-gpu" );
+			else if( name.compare( QLatin1String( "virtio-gpu" ), Qt::CaseInsensitive ) == 0 )
+				canon = QStringLiteral( "virtio-gpu-pci" );
+			return Device_List_Has( video_list, canon );
+		};
+
+		bool only_none = ! video_list.isEmpty();
+		for( int i = 0; i < video_list.count() && only_none; ++i )
+		{
+			if( video_list[i].QEMU_Name.compare( QLatin1String( "none" ), Qt::CaseInsensitive ) != 0 )
+				only_none = false;
+		}
+		if( video_list.isEmpty() )
+			only_none = have_probe_video;
+
+		const Guest_Capabilities caps = Current_Guest_Capabilities();
+		const bool onboard_video = caps.default_video.trimmed().isEmpty()
+			&& ( caps.guest_class == Guest_Capabilities::Classic_Mac
+			     || New_VM->Get_Machine_Type().contains( QLatin1String( "mac99" ), Qt::CaseInsensitive )
+			     || New_VM->Get_Machine_Type().contains( QLatin1String( "g3beige" ), Qt::CaseInsensitive )
+			     || New_VM->Get_Machine_Type().contains( QLatin1String( "q800" ), Qt::CaseInsensitive ) );
+		const QString guest_video = Guest_Video_Card.trimmed();
+
+		if( only_none )
+		{
+			video = QStringLiteral( "none" );
+		}
+		else if( onboard_video
+		         && ( video.isEmpty()
+		              || video.compare( QLatin1String( "none" ), Qt::CaseInsensitive ) == 0
+		              || video.compare( QLatin1String( "std" ), Qt::CaseInsensitive ) == 0
+		              || ! video_listed( video ) ) )
+		{
+			// Classic Mac boards already have a framebuffer. A PC virtio/std card
+			// is the wrong launch default even when the binary lists that device.
+			video.clear();
+		}
+		else if( video.isEmpty()
+		         || video.compare( QLatin1String( "none" ), Qt::CaseInsensitive ) == 0
+		         || ! video_listed( video ) )
+		{
+			if( video_listed( guest_video )
+			    && guest_video.compare( QLatin1String( "none" ), Qt::CaseInsensitive ) != 0 )
+			{
+				video = guest_video;
+			}
+			else
+			{
+				QStringList prefer;
+				if( qemu_name.contains( QLatin1String( "reims" ), Qt::CaseInsensitive ) )
+					prefer << QStringLiteral( "apple-gfx-pci" ) << QStringLiteral( "reims-vgpu-pci" );
+				prefer << QStringLiteral( "virtio-gpu-pci" ) << QStringLiteral( "virtio-gpu-device" )
+				       << QStringLiteral( "virtio-vga" ) << QStringLiteral( "VGA" )
+				       << QStringLiteral( "std" ) << QStringLiteral( "cirrus-vga" )
+				       << QStringLiteral( "cirrus" ) << QStringLiteral( "none" );
+				video = First_Listed_Device( video_list, prefer );
+				if( video.isEmpty() )
+					video = QStringLiteral( "none" );
+			}
+		}
+		else if( qemu_name.contains( QLatin1String( "reims" ), Qt::CaseInsensitive )
+		         && video_listed( QStringLiteral( "apple-gfx-pci" ) )
+		         && video.compare( QLatin1String( "reims-vgpu-pci" ), Qt::CaseInsensitive ) == 0
+		         && ! video_listed( QStringLiteral( "reims-vgpu-pci" ) ) )
+		{
+			video = QStringLiteral( "apple-gfx-pci" );
+		}
+
+		if( onboard_video && video.isEmpty() )
+		{
+			Guest_Video_Card.clear();
+			New_VM->Set_Video_Card( QString() );
+		}
+		else if( ! video.isEmpty() )
+		{
+			Guest_Video_Card = video;
+			New_VM->Set_Video_Card( video );
+		}
+	}
+
+	QString nic = Guest_NIC_Model.trimmed();
+	if( nic.isEmpty() && New_VM->Get_Network_Cards_Count() > 0 )
+		nic = New_VM->Get_Network_Card( 0 ).Get_Card_Model().trimmed();
+	if( ! nic.isEmpty() && nic.compare( QLatin1String( "none" ), Qt::CaseInsensitive ) != 0
+	    && ! Device_List_Has( ad.Network_Card_List, nic ) )
+	{
+		nic = First_Listed_Device( ad.Network_Card_List,
+			QStringList() << QStringLiteral( "virtio-net-pci" ) << QStringLiteral( "virtio-net-device" )
+			              << QStringLiteral( "virtio-net" ) << QStringLiteral( "e1000" )
+			              << QStringLiteral( "rtl8139" ) << QStringLiteral( "ne2k_pci" )
+			              << QStringLiteral( "lance" ) << QStringLiteral( "xgmac" ) );
+		if( nic.isEmpty() )
+			nic = QStringLiteral( "none" );
+		Guest_NIC_Model = nic;
+	}
+	if( ! Guest_NIC_Model.isEmpty() && New_VM->Get_Network_Cards_Count() > 0 )
+	{
+		QList<VM_Net_Card> cards = New_VM->Get_Network_Cards();
+		cards[0].Set_Card_Model( Guest_NIC_Model );
+		New_VM->Set_Network_Cards( cards );
+	}
+}
+
 void VM_Wizard_Window::Apply_OS_Defaults( const QString &os_name )
 {
 	Selected_OS_Name = os_name;
 	ui.Edit_VM_Name->setText( os_name );
+	Reset_Wizard_Firmware();
+	if( New_VM )
+	{
+		New_VM->Set_CPU_Type( QString() );
+		// Drop the previous guest's video so a later clamp cannot keep std/cg3
+		// on a binary that does not list that card.
+		New_VM->Set_Video_Card( QStringLiteral( "none" ) );
+		const bool apple_os = Wizard_Name_Is_iOS( os_name )
+			|| os_name.contains( QLatin1String( "Apple Silicon" ), Qt::CaseInsensitive )
+			|| os_name.contains( QLatin1String( "applesoc" ), Qt::CaseInsensitive );
+		if( ! apple_os )
+			New_VM->Use_Apple_SoC_Profile( false );
+	}
 
 	Guest_Suggest_Win2K_Hack = false;
 	Guest_Sound = VM::Sound_Cards();
@@ -1871,8 +2253,15 @@ void VM_Wizard_Window::Apply_OS_Defaults( const QString &os_name )
 			New_VM->Set_Mouse_Type( QStringLiteral( "usb-tablet" ) );
 			New_VM->Set_Mouse_USB_Controller( QStringLiteral( "xhci" ) );
 
-			// CPU Pairing: host (KVM) on ARM64 host, max (TCG) on x86_64 host
-			if( host_arm )
+			// CPU Pairing: host (KVM) on a Linux ARM64 host, max on Windows and x86_64.
+			// Windows aarch64 QEMU rejects -cpu host unless the accelerator accepts it,
+			// and TCG on this host does not.
+#ifdef Q_OS_WIN
+			const bool use_host_cpu = false;
+#else
+			const bool use_host_cpu = host_arm;
+#endif
+			if( use_host_cpu )
 			{
 				Guest_CPU_Type = QStringLiteral( "host" );
 				New_VM->Set_CPU_Type( QStringLiteral( "host" ) );
@@ -1882,7 +2271,8 @@ void VM_Wizard_Window::Apply_OS_Defaults( const QString &os_name )
 			{
 				Guest_CPU_Type = QStringLiteral( "max" );
 				New_VM->Set_CPU_Type( QStringLiteral( "max" ) );
-				New_VM->Set_Machine_Accelerator( VM::TCG );
+				if( ! host_arm )
+					New_VM->Set_Machine_Accelerator( VM::TCG );
 			}
 
 			// Dual pflash UEFI Pairing (Code vs. Vars)
@@ -1943,6 +2333,7 @@ void VM_Wizard_Window::Apply_OS_Defaults( const QString &os_name )
 	}
 	if( Guest_TrueNAS_Lab || Guest_Folder_Backed || Guest_Storage_Network )
 		Guest_NIC_Model = QStringLiteral( "virtio-net-pci" );
+	Clamp_Guest_Devices_To_Probe();
 	Update_Guest_Compat_Tip();
 	Update_Lab_Disk_Page();
 }
@@ -2213,7 +2604,9 @@ QString VM_Wizard_Window::Recommended_CPU_Type() const
 	// 1) Explicit cpu from wizard_trees.json os_profiles (probe-validated offline)
 	if( ! Guest_CPU_Type.isEmpty() )
 	{
-		// Requirement 4: On ARM64 host running ARM64 target, host (KVM) beats max
+		// host CPU needs KVM. Windows aarch64 QEMU rejects -cpu host under TCG,
+		// and WHPX on this host is started with max.
+#ifndef Q_OS_WIN
 		if( target == QLatin1String( "aarch64" ) && host_is_arm64 )
 		{
 			const QString host_cpu = QEMU_Probe_Catalog::First_Available_CPU(
@@ -2221,6 +2614,7 @@ QString VM_Wizard_Window::Recommended_CPU_Type() const
 			if( ! host_cpu.isEmpty() )
 				return host_cpu;
 		}
+#endif
 
 		const QString from_profile = QEMU_Probe_Catalog::First_Available_CPU(
 			binary, QStringList() << Guest_CPU_Type );
@@ -2274,7 +2668,12 @@ QString VM_Wizard_Window::Recommended_CPU_Type() const
 	else if( target == QLatin1String( "aarch64" ) )
 	{
 		if( host_is_arm64 )
-			candidates << "host" << "max" << "cortex-a76" << "cortex-a72";
+		{
+#ifndef Q_OS_WIN
+			candidates << "host";
+#endif
+			candidates << "max" << "cortex-a76" << "cortex-a72";
+		}
 		else
 			candidates << "max" << "cortex-a72" << "cortex-a57";
 	}
@@ -2291,7 +2690,12 @@ QString VM_Wizard_Window::Recommended_CPU_Type() const
 	else if( target == QLatin1String( "i386" ) )
 		candidates << "qemu32" << "pentium3" << "max";
 	else // x86_64 and everything else modern
-		candidates << "max" << "qemu64" << "host";
+	{
+		candidates << "max" << "qemu64";
+#ifndef Q_OS_WIN
+		candidates << "host";
+#endif
+	}
 
 	return QEMU_Probe_Catalog::First_Available_CPU( binary, candidates );
 }
@@ -2317,6 +2721,9 @@ void VM_Wizard_Window::Select_Recommended_CPU_In_Combo()
 
 void VM_Wizard_Window::Apply_Guest_Hardware_To_New_VM()
 {
+	if( New_VM && ! Is_Apple_Silicon_Or_iOS_Template() )
+		New_VM->Use_Apple_SoC_Profile( false );
+
 	// Always apply a probe-validated CPU before special-case overrides.
 	// Typical mode hides the CPU combo, which previously left index 0 (= 486 from
 	// qemu_probe_full_v3) as the saved CPU for Ubuntu and other modern guests.
@@ -2597,7 +3004,7 @@ void VM_Wizard_Window::Apply_Guest_Hardware_To_New_VM()
 			if( New_VM->Get_Memory_Size() < 4096 )
 				New_VM->Set_Memory_Size( 8192 );
 			New_VM->Set_SMP_CPU_Count( 4 );
-			New_VM->Set_Video_Card( QStringLiteral( "reims-vgpu-pci" ) );
+			New_VM->Set_Video_Card( Reims_Video_For_Probe( All_Systems ) );
 #ifdef Q_OS_WIN32
 			if( ! System_Info::Host_GPU_Was_Scanned() )
 				System_Info::Update_Host_GPU();
@@ -2664,7 +3071,7 @@ void VM_Wizard_Window::Apply_Guest_Hardware_To_New_VM()
 			// (WHPX cannot accelerate ppc). Common recipes: -cpu POWER8, virtio-scsi,
 			// serial console / SLOF prom-env. Extremely slow under TCG.
 			New_VM->Set_Machine_Type( QStringLiteral( "pseries" ) );
-			New_VM->Set_CPU_Type( QStringLiteral( "POWER8" ) );
+			New_VM->Set_CPU_Type( QStringLiteral( "power8" ) );
 			New_VM->Set_SMP_CPU_Count( 1 );
 			New_VM->Use_Force_TCG( false );
 			New_VM->Set_Machine_Accelerator( VM::TCG );
@@ -2763,13 +3170,13 @@ void VM_Wizard_Window::Apply_Guest_Hardware_To_New_VM()
 			}
 		}
 
-		if( os.contains( QLatin1String( "iOS" ), Qt::CaseInsensitive ) ||
+		if( Wizard_Name_Is_iOS( os ) ||
 		    os.contains( QLatin1String( "Apple Silicon" ), Qt::CaseInsensitive ) ||
 		    Selected_Target == QLatin1String( "applesoc" ) )
 		{
 			New_VM->Use_Apple_SoC_Profile( true );
 			New_VM->Set_Computer_Type( QStringLiteral( "qemu-system-applesoc" ) );
-			if( New_VM->Get_Machine_Type().isEmpty() || New_VM->Get_Machine_Type() == QLatin1String( "virt" ) )
+			if( ! New_VM->Get_Machine_Type().startsWith( QLatin1String( "t8030" ), Qt::CaseInsensitive ) )
 				New_VM->Set_Machine_Type( QStringLiteral( "t8030" ) );
 			New_VM->Set_CPU_Type( QStringLiteral( "max" ) );
 			if( New_VM->Get_Memory_Size() < 4096 )
@@ -3060,6 +3467,7 @@ void VM_Wizard_Window::Apply_Guest_Hardware_To_New_VM()
 		}
 	}
 	Apply_Boot_Fields_To_VM();
+	Clamp_Guest_Devices_To_Probe();
 }
 
 void VM_Wizard_Window::Prefer_Accelerator_For_Target( const QString &target )
@@ -5400,7 +5808,7 @@ bool VM_Wizard_Window::Is_Apple_Silicon_Or_iOS_Template() const
 	const QString n = Three_Path_Active ? Selected_OS_Name
 		: ( ui.RB_VM_Template->isChecked() ? ui.CB_OS_Type->currentText() : QString() );
 	return n.contains( QLatin1String( "Apple Silicon" ), Qt::CaseInsensitive ) ||
-	       n.contains( QLatin1String( "iOS" ), Qt::CaseInsensitive ) ||
+	       Wizard_Name_Is_iOS( n ) ||
 	       n.contains( QLatin1String( "applesoc" ), Qt::CaseInsensitive );
 }
 
@@ -5432,7 +5840,7 @@ bool VM_Wizard_Window::Is_Intel_MacOS_Template() const
 		return false;
 	const QString t = ui.CB_OS_Type->currentText();
 	if( t.contains( QLatin1String( "Apple Silicon" ), Qt::CaseInsensitive ) ||
-	    t.contains( QLatin1String( "iOS" ), Qt::CaseInsensitive ) )
+	    Wizard_Name_Is_iOS( t ) )
 		return false;
 	return t.contains( "MacOS X x86", Qt::CaseInsensitive ) ||
 	       t.contains( "Reims", Qt::CaseInsensitive ) ||
@@ -5564,17 +5972,28 @@ void VM_Wizard_Window::Select_Appliance()
 		RB_Method_Appliance->setChecked( true );
 }
 
+static QTreeWidgetItem *Find_Tree_Leaf( QTreeWidget *tree, const QString &name )
+{
+	if( ! tree )
+		return nullptr;
+	const QList<QTreeWidgetItem*> hits = tree->findItems( name, Qt::MatchExactly | Qt::MatchRecursive );
+	for( int i = 0; i < hits.count(); ++i )
+	{
+		if( hits.at( i ) && hits.at( i )->childCount() == 0 )
+			return hits.at( i );
+	}
+	return nullptr;
+}
+
 void VM_Wizard_Window::Select_Guest_OS( const QString &name )
 {
 	if( RB_Method_Guest_OS )
 		RB_Method_Guest_OS->setChecked( true );
-	if( ! Tree_OS )
+	QTreeWidgetItem *leaf = Find_Tree_Leaf( Tree_OS, name );
+	if( ! leaf )
 		return;
-	const QList<QTreeWidgetItem*> hits = Tree_OS->findItems( name, Qt::MatchExactly | Qt::MatchRecursive );
-	if( hits.isEmpty() )
-		return;
-	Tree_OS->setCurrentItem( hits.first() );
-	hits.first()->setSelected( true );
+	Tree_OS->setCurrentItem( leaf );
+	leaf->setSelected( true );
 }
 
 void VM_Wizard_Window::on_Button_Back_clicked()
@@ -5952,6 +6371,7 @@ void VM_Wizard_Window::on_Button_Next_clicked()
 			Selected_Machine_Id = mid;
 		else
 			Apply_Platform_Binding( name );
+		Reset_Wizard_Firmware();
 		if( ! Apply_Selected_Computer_Type( Selected_Target ) )
 			return;
 		if( ! Selected_Machine_Id.isEmpty() )
@@ -6887,6 +7307,8 @@ bool VM_Wizard_Window::Create_New_VM(bool simulate)
 	if( Guest_Storage_Network && ! Finish_Storage_Network( simulate ) )
 		return false;
 
+	Clamp_Guest_Devices_To_Probe();
+
 	// Guests that opted into UEFI need a writable OVMF VARS file
 	if( ! simulate && New_VM->Use_UEFI() )
 	{
@@ -7227,8 +7649,7 @@ void VM_Wizard_Window::Apply_Apple_SoC_Profile( bool simulate )
 	const QString vm_folder = AQ_Apple_SoC_Image_Dir( New_VM );
 	New_VM->Use_Apple_SoC_Profile( true );
 	New_VM->Set_Computer_Type( QStringLiteral( "qemu-system-applesoc" ) );
-	if( New_VM->Get_Machine_Type().isEmpty() ||
-	    New_VM->Get_Machine_Type() == QLatin1String( "virt" ) )
+	if( ! New_VM->Get_Machine_Type().startsWith( QLatin1String( "t8030" ), Qt::CaseInsensitive ) )
 		New_VM->Set_Machine_Type( QStringLiteral( "t8030" ) );
 	New_VM->Set_CPU_Type( QStringLiteral( "max" ) );
 	if( New_VM->Get_Memory_Size() < 4096 )
@@ -7324,6 +7745,11 @@ void VM_Wizard_Window::Apply_Intel_MacOS_Profile( bool simulate )
 	QString vm_base = Get_FS_Compatible_VM_Name( ui.Edit_VM_Name->text() );
 	QString vm_dir = New_VM_Directory( vm_base );
 
+	const bool wants_reims = Selected_Target == QLatin1String( "reimsvgpu" )
+		|| Selected_OS_Name.contains( QLatin1String( "Reims" ), Qt::CaseInsensitive )
+		|| New_VM->Get_Computer_Type().contains( QLatin1String( "reimsvgpu" ), Qt::CaseInsensitive );
+	if( wants_reims )
+		New_VM->Set_Computer_Type( QStringLiteral( "qemu-system-reimsvgpu" ) );
 	const bool is_reims = New_VM->Get_Computer_Type().contains( QLatin1String( "reimsvgpu" ), Qt::CaseInsensitive );
 
 	New_VM->Use_Intel_MacOS_Profile( true );
@@ -7334,7 +7760,7 @@ void VM_Wizard_Window::Apply_Intel_MacOS_Profile( bool simulate )
 	}
 	else
 	{
-		New_VM->Set_Video_Card( QStringLiteral( "reims-vgpu-pci" ) ); // Linux Reims / AppleParavirtGPU
+		New_VM->Set_Video_Card( Reims_Video_For_Probe( All_Systems ) );
 		New_VM->Set_Display_Window_Mode( QStringLiteral( "embedded" ) );
 	}
 	New_VM->Set_Machine_Type( QStringLiteral( "q35" ) );
@@ -7497,14 +7923,20 @@ void VM_Wizard_Window::Apply_AArch64_Generic_Profile( bool simulate )
 	const QString host_arch = AQ_Get_Host_CPU_Architecture();
 	const bool host_is_arm = ( host_arch == QLatin1String( "aarch64" ) );
 
-	if( host_is_arm )
+#ifdef Q_OS_WIN
+	const bool use_host_cpu = false;
+#else
+	const bool use_host_cpu = host_is_arm;
+#endif
+	if( use_host_cpu )
 	{
 		New_VM->Set_Machine_Accelerator( VM::KVM );
 		New_VM->Set_CPU_Type( QStringLiteral( "host" ) );
 	}
 	else
 	{
-		New_VM->Set_Machine_Accelerator( VM::TCG );
+		if( ! host_is_arm )
+			New_VM->Set_Machine_Accelerator( VM::TCG );
 		New_VM->Set_CPU_Type( QStringLiteral( "max" ) );
 	}
 	
@@ -7986,9 +8418,138 @@ bool VM_Wizard_Window::Debug_Select_Computer( const QString &qemu_name )
 	return false;
 }
 
+void VM_Wizard_Window::Debug_Back()
+{
+	on_Button_Back_clicked();
+}
+
+bool VM_Wizard_Window::Debug_Choose_Method( const QString &method )
+{
+	const QString m = method.trimmed().toLower();
+	if( m == QLatin1String( "os" ) || m == QLatin1String( "guest" ) )
+	{
+		if( RB_Method_Guest_OS )
+			RB_Method_Guest_OS->setChecked( true );
+		return true;
+	}
+	if( m == QLatin1String( "platform" ) )
+	{
+		if( RB_Method_Platform )
+			RB_Method_Platform->setChecked( true );
+		return RB_Method_Platform != nullptr;
+	}
+	if( m == QLatin1String( "arch" ) || m == QLatin1String( "architecture" ) )
+	{
+		if( RB_Method_Architecture )
+			RB_Method_Architecture->setChecked( true );
+		return RB_Method_Architecture != nullptr;
+	}
+	return false;
+}
+
+static void Collect_Tree_Leaves( QTreeWidgetItem *item, QStringList &out )
+{
+	if( ! item )
+		return;
+	if( item->childCount() == 0 )
+	{
+		const QString name = item->text( 0 ).trimmed();
+		if( ! name.isEmpty() )
+			out << name;
+		return;
+	}
+	for( int i = 0; i < item->childCount(); ++i )
+		Collect_Tree_Leaves( item->child( i ), out );
+}
+
+QStringList VM_Wizard_Window::Debug_OS_Leaves() const
+{
+	QStringList out;
+	if( ! Tree_OS )
+		return out;
+	for( int i = 0; i < Tree_OS->topLevelItemCount(); ++i )
+		Collect_Tree_Leaves( Tree_OS->topLevelItem( i ), out );
+	return out;
+}
+
+QStringList VM_Wizard_Window::Debug_Platform_Leaves() const
+{
+	QStringList out;
+	if( ! Tree_Platform )
+		return out;
+	for( int i = 0; i < Tree_Platform->topLevelItemCount(); ++i )
+		Collect_Tree_Leaves( Tree_Platform->topLevelItem( i ), out );
+	out.removeAll( tr( "Custom / Advanced setup…" ) );
+	return out;
+}
+
+QStringList VM_Wizard_Window::Debug_Arch_Names() const
+{
+	QStringList out;
+	if( ! List_Arch )
+		return out;
+	for( int i = 0; i < List_Arch->count(); ++i )
+		out << List_Arch->item( i )->text();
+	return out;
+}
+
+QStringList VM_Wizard_Window::Debug_Arch_Machine_Leaves() const
+{
+	QStringList out;
+	if( ! Tree_Arch_Machines )
+		return out;
+	for( int i = 0; i < Tree_Arch_Machines->topLevelItemCount(); ++i )
+		Collect_Tree_Leaves( Tree_Arch_Machines->topLevelItem( i ), out );
+	return out;
+}
+
+bool VM_Wizard_Window::Debug_Select_Platform( const QString &name )
+{
+	QTreeWidgetItem *leaf = Find_Tree_Leaf( Tree_Platform, name );
+	if( ! leaf )
+		return false;
+	Tree_Platform->setCurrentItem( leaf );
+	leaf->setSelected( true );
+	return true;
+}
+
+bool VM_Wizard_Window::Debug_Select_Arch( const QString &name )
+{
+	if( ! List_Arch )
+		return false;
+	const QList<QListWidgetItem*> hits = List_Arch->findItems( name, Qt::MatchExactly );
+	if( hits.isEmpty() )
+		return false;
+	List_Arch->setCurrentItem( hits.first() );
+	return true;
+}
+
+bool VM_Wizard_Window::Debug_Select_Arch_Machine( const QString &name )
+{
+	QTreeWidgetItem *leaf = Find_Tree_Leaf( Tree_Arch_Machines, name );
+	if( ! leaf )
+		return false;
+	Tree_Arch_Machines->setCurrentItem( leaf );
+	leaf->setSelected( true );
+	return true;
+}
+
+bool VM_Wizard_Window::Debug_Preview_Finish()
+{
+	if( ! New_VM )
+		return false;
+	return Create_New_VM( true );
+}
+
+QString VM_Wizard_Window::Debug_Page_Name() const
+{
+	return ui.Label_Page ? ui.Label_Page->text() : QString();
+}
+
 QJsonObject VM_Wizard_Window::Debug_Snapshot() const
 {
 	QJsonObject o;
+	o.insert( QStringLiteral( "page" ), Debug_Page_Name() );
 	o.insert( QStringLiteral( "os" ), Selected_OS_Name );
 	o.insert( QStringLiteral( "platform" ), Selected_Platform_Name );
 	o.insert( QStringLiteral( "arch" ), Selected_Arch_Name );
@@ -8012,12 +8573,18 @@ QJsonObject VM_Wizard_Window::Debug_Snapshot() const
 	o.insert( QStringLiteral( "nic" ), Guest_NIC_Model );
 	o.insert( QStringLiteral( "cpu" ), Guest_CPU_Type );
 	o.insert( QStringLiteral( "ram_mb" ), Guest_RAM_MB );
+	if( CB_Wizard_Machine )
+		o.insert( QStringLiteral( "machine_ui" ), CB_Wizard_Machine->currentText() );
 	if( New_VM )
 	{
 		o.insert( QStringLiteral( "vm_computer" ), New_VM->Get_Computer_Type() );
 		o.insert( QStringLiteral( "vm_machine" ), New_VM->Get_Machine_Type() );
 		o.insert( QStringLiteral( "vm_cpu" ), New_VM->Get_CPU_Type() );
 		o.insert( QStringLiteral( "vm_video" ), New_VM->Get_Video_Card() );
+		o.insert( QStringLiteral( "uefi" ), New_VM->Use_UEFI() );
+		o.insert( QStringLiteral( "firmware" ), New_VM->Use_UEFI() ? QStringLiteral( "uefi" ) : QStringLiteral( "bios" ) );
+		if( New_VM->Get_Network_Cards_Count() > 0 )
+			o.insert( QStringLiteral( "vm_nic" ), New_VM->Get_Network_Card( 0 ).Get_Card_Model() );
 	}
 	return o;
 }

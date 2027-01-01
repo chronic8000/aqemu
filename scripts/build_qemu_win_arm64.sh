@@ -129,8 +129,16 @@ if [[ ! -f "${QEMU_SRC}/configure" && ! -f "${QEMU_SRC}/meson.build" ]]; then
   if [[ "${QEMU_SRC}" == "${ROOT}/third_party/qemu-qualcomm" ]]; then
     echo "Qualcomm QEMU sources missing. Fetching ${QEMU_QUALCOMM_URL} at ${QEMU_QUALCOMM_REF} -> ${QEMU_SRC}"
     mkdir -p "${QEMU_SRC}"
-    git -C "${QEMU_SRC}" init
-    git -C "${QEMU_SRC}" remote add origin "${QEMU_QUALCOMM_URL}"
+    # A failed fetch or checkout leaves this directory behind. Reuse the repo
+    # and remote so the next run can fetch again instead of stopping on origin.
+    if [[ ! -d "${QEMU_SRC}/.git" ]]; then
+      git -C "${QEMU_SRC}" init
+    fi
+    if git -C "${QEMU_SRC}" remote get-url origin >/dev/null 2>&1; then
+      git -C "${QEMU_SRC}" remote set-url origin "${QEMU_QUALCOMM_URL}"
+    else
+      git -C "${QEMU_SRC}" remote add origin "${QEMU_QUALCOMM_URL}"
+    fi
     git -C "${QEMU_SRC}" fetch --depth 1 origin "${QEMU_QUALCOMM_REF}"
     git -C "${QEMU_SRC}" checkout --detach FETCH_HEAD
   else

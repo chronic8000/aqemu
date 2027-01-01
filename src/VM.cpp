@@ -12108,8 +12108,19 @@ bool Virtual_Machine::Start_impl()
 			AQ_Ensure_Apple_USB_Host();
 		if( is_reims )
 		{
-			if( Video_Card.trimmed().compare( QLatin1String( "reims-vgpu-pci" ), Qt::CaseInsensitive ) != 0 )
+			// Native Windows Reims uses apple-gfx-pci when that is the device the
+			// bundled binary lists. Keep an explicit probe card; only fill a blank.
+			if( Video_Card.trimmed().isEmpty() )
+			{
+#ifdef Q_OS_WIN
+				if( ! Use_WSL_Runtime() )
+					Video_Card = QStringLiteral( "apple-gfx-pci" );
+				else
+					Video_Card = QStringLiteral( "reims-vgpu-pci" );
+#else
 				Video_Card = QStringLiteral( "reims-vgpu-pci" );
+#endif
+			}
 			if( ! System_Info::Host_GPU_Was_Scanned() )
 				System_Info::Update_Host_GPU();
 		}
