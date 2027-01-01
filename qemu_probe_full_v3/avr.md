@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `avr`
 
 - **Architecture Target:** `avr`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-avr.exe`
-- **Probed At:** 2026-10-25T21:37:35.853610
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-avr.exe`
+- **Probed At:** 2027-01-01T18:22:41.637281
 - **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -39,8 +39,8 @@ Total items listed: 4
 
 Misc devices:
 name "loader", desc "Generic Loader"
-name "uefi-vars-sysbus", bus System
-name "uefi-vars-x64", bus System
+name "uefi-vars-sysbus", bus System, secure
+name "uefi-vars-x64", bus System, secure
 ```
 Total items listed: 4
 
@@ -61,10 +61,9 @@ stream
 dgram
 hubport
 tap
-passt
 user
 ```
-Total items listed: 8
+Total items listed: 7
 
 ## 6. Character Device Backends (`-chardev help`)
 
@@ -78,14 +77,14 @@ Available chardev backend types:
   testdev
   wctablet
   hub
-  qemu-vdagent
   null
+  qemu-vdagent
   stdio
   vc
   memory
   socket
-  serial
   dbus
+  serial
   spiceport
   ringbuf
   udp
@@ -116,10 +115,11 @@ Available audio drivers:
 none
 dbus
 dsound
+jack
 spice
 wav
 ```
-Total items listed: 6
+Total items listed: 7
 
 ## 9. Accelerators (`-accel help`)
 
@@ -151,6 +151,8 @@ List of user creatable objects:
   iothread
   main-loop
   memory-backend-ram
+  monitor-hmp
+  monitor-qmp
   qtest
   rng-builtin
   rng-egd
@@ -161,7 +163,7 @@ List of user creatable objects:
   tls-creds-psk
   tls-creds-x509
 ```
-Total items listed: 28
+Total items listed: 30
 
 ## AQEMU Wizard Rules for this Architecture
 

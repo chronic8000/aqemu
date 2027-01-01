@@ -7,6 +7,7 @@
 #include "VM.h"
 #include "VM_Devices.h"
 #include "Utils.h"
+#include "Debug_Control.h"
 
 #include <QHostAddress>
 #include <QMessageBox>
@@ -180,6 +181,9 @@ bool AQ_Run_Start_Validation( Virtual_Machine *vm )
 		AQGraphic_Error( "AQ_Run_Start_Validation", QObject::tr( "Cannot start" ), body, false );
 		return false;
 	}
+
+	if( AQ_Debug_Control_Active() )
+		return true;
 
 	const int answer = QMessageBox::warning( nullptr, QObject::tr( "Start checks" ),
 		body + QStringLiteral( "\n\n" ) + QObject::tr( "Continue starting this virtual machine?" ),

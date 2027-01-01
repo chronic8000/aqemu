@@ -76,6 +76,7 @@ Spice_View::Spice_View( QWidget *parent )
 	: Guest_Display_View( parent )
 	, Status( new QLabel( this ) )
 	, Glib_Timer( new QTimer( this ) )
+	, Handshake_Timer( new QTimer( this ) )
 	, Port( 0 )
 	, Connected_Flag( false )
 	, Connected_Emitted( false )
@@ -126,6 +127,10 @@ Spice_View::Spice_View( QWidget *parent )
 	Glib_Timer->setTimerType( Qt::PreciseTimer );
 	Glib_Timer->setInterval( 4 );
 	connect( Glib_Timer, SIGNAL(timeout()), this, SLOT(Pump_GLib()) );
+
+	Handshake_Timer->setSingleShot( true );
+	Handshake_Timer->setInterval( 6000 );
+	connect( Handshake_Timer, SIGNAL(timeout()), this, SLOT(On_Handshake_Timeout()) );
 }
 
 Spice_View::~Spice_View()
@@ -170,6 +175,20 @@ void Spice_View::Pump_GLib()
 	while( g_main_context_pending( nullptr ) )
 		g_main_context_iteration( nullptr, FALSE );
 #endif
+}
+
+void Spice_View::On_Handshake_Timeout()
+{
+	if( Disconnecting || Connected_Flag || Error_Emitted )
+		return;
+	Error_Emitted = true;
+	Status->show();
+	Status->setText( tr( "SPICE handshake timed out." ) );
+	const QString msg = tr( "SPICE handshake timed out" );
+	QTimer::singleShot( 0, this, [this, msg]() {
+		if( ! Disconnecting && ! Connected_Flag )
+			emit Connection_Error( msg );
+	} );
 }
 
 void Spice_View::Connect_To( const QString &host, int port )
@@ -227,6 +246,7 @@ void Spice_View::Connect_To( const QString &host, int port )
 	}
 
 	Glib_Timer->start();
+	Handshake_Timer->start();
 	AQDebug( "Spice_View::Connect_To()",
 	         QString( "spice session connecting %1:%2" ).arg( host ).arg( port ) );
 #else
@@ -239,6 +259,7 @@ void Spice_View::Connect_To( const QString &host, int port )
 void Spice_View::Disconnect()
 {
 	Glib_Timer->stop();
+	Handshake_Timer->stop();
 
 #if defined(AQEMU_HAVE_SPICE_GLIB) || defined(AQEMU_HAVE_SPICE_GTK)
 	// Never tear down the session from inside a channel-event callback —
@@ -641,6 +662,7 @@ void Spice_View::Emit_Connected_Once()
 		return;
 	Connected_Emitted = true;
 	Connected_Flag = true;
+	Handshake_Timer->stop();
 	Status->hide();
 	// Guest (or SPICE cursor channel) draws the pointer — hide the host arrow
 	// so we do not show two cursors stacked on tablet/absolute mice.

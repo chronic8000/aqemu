@@ -25,7 +25,7 @@
 #define UTILS_H
 
 #ifndef CURRENT_AQEMU_VERSION
-#define CURRENT_AQEMU_VERSION "1.7.2.0"
+#define CURRENT_AQEMU_VERSION "1.7.3.0"
 #endif
 #ifndef CURRENT_AQEMU_RELEASE_DATE
 #define CURRENT_AQEMU_RELEASE_DATE "2026-10-18"
@@ -196,7 +196,8 @@ QString AQ_Qemu_Drive_File_Key( const QString &path );
 /**
  * True when this operating system can run the named QEMU host driver.
  * Linux-only names (alsa, oss, pa, pipewire, jack, sndio, coreaudio) are
- * false on Windows. DirectSound and SDL are false on Windows ARM.
+ * false on Windows. SDL is false on Windows ARM. DirectSound is allowed
+ * when this QEMU build lists it.
  * A Linux process, including QEMU inside WSL, is not this check.
  */
 bool AQ_Audio_Host_Can_Use( const QString &driver );
@@ -205,8 +206,8 @@ bool AQ_Audio_Host_Can_Use( const QString &driver );
  * Probe this QEMU binary's -audiodev help and the host sound servers.
  * preferred is used when that binary lists it and the host can run it.
  * Otherwise the first driver in the platform order that both sides accept.
- * Windows x86_64: DirectSound, then SDL. Windows ARM64 has no safe
- * speaker driver in this QEMU (DirectSound crashes, SDL is not built).
+ * Windows x86_64: DirectSound, then SDL. Windows ARM64: DirectSound.
+ * SDL is not in the ARM64 QEMU build.
  * Spice is used only when the same launch passes -spice.
  * Linux x86_64 and ARM64, including WSL: ALSA. Pulse or PipeWire only
  * when that session is running.
@@ -427,6 +428,18 @@ QStringList AQ_QEMU_List_Display_Backends( const QString &qemu_binary );
  * The probe does not open an accelerator or start a guest.
  */
 bool AQ_QEMU_Accepts_TPMDev( const QString &qemu_binary );
+
+/**
+ * True when this QEMU binary accepts `-spice`. Cached.
+ * Headless x64 builds without SPICE reject `-spice` and never start.
+ */
+bool AQ_QEMU_Has_SPICE( const QString &qemu_binary );
+
+/**
+ * True when this QEMU binary accepts `-vnc`. Cached.
+ * Some Windows builds omit VNC; emitting `-vnc` then aborts launch.
+ */
+bool AQ_QEMU_Has_VNC( const QString &qemu_binary );
 
 /** Prefer "sdl", else "gtk", else empty (headless-only build). */
 QString AQ_QEMU_Pick_Native_Display( const QString &qemu_binary );

@@ -101,24 +101,59 @@ QString Configured_WSL_Username()
 		s.value( QStringLiteral( "WSL_Launch/Username" ), QString() ).toString() );
 }
 
+QString Resolve_WSL_Program()
+{
+	const QString sysroot = QString::fromLocal8Bit( qgetenv( "SystemRoot" ) ).trimmed();
+	const QStringList candidates = QStringList()
+		<< ( sysroot.isEmpty() ? QString() : ( sysroot + QStringLiteral( "\\System32\\wsl.exe" ) ) )
+		<< QStringLiteral( "C:\\Windows\\System32\\wsl.exe" )
+		<< QStringLiteral( "C:\\Windows\\Sysnative\\wsl.exe" );
+	for( int i = 0; i < candidates.size(); ++i )
+	{
+		if( ! candidates.at( i ).isEmpty() && QFile::exists( candidates.at( i ) ) )
+			return QDir::toNativeSeparators( candidates.at( i ) );
+	}
+	return QStringLiteral( "wsl.exe" );
+}
+
 bool Run_WSL( const QStringList &args, int timeout_ms, QString *stdout_text = nullptr )
 {
 	QProcess p;
-	p.start( QStringLiteral( "wsl.exe" ), args );
+	p.start( Resolve_WSL_Program(), args );
+	if( ! p.waitForStarted( 5000 ) )
+	{
+		AQWarning( "Run_WSL",
+		           QStringLiteral( "Could not start %1: %2" )
+		               .arg( Resolve_WSL_Program(), p.errorString() ) );
+		return false;
+	}
 	if( ! p.waitForFinished( timeout_ms ) )
 	{
 		p.kill();
 		p.waitForFinished( 1000 );
+		AQWarning( "Run_WSL", QStringLiteral( "WSL probe timed out" ) );
 		return false;
 	}
 	if( p.exitStatus() != QProcess::NormalExit )
 		return false;
 	if( stdout_text )
 		*stdout_text = Decode_WSL_Output( p.readAllStandardOutput() );
-	return p.exitCode() == 0;
+	if( p.exitCode() != 0 )
+	{
+		const QString err = Decode_WSL_Output( p.readAllStandardError() );
+		if( ! err.isEmpty() )
+			AQWarning( "Run_WSL", err );
+		return false;
+	}
+	return true;
 }
 
 } // namespace
+
+QString WSL_Program()
+{
+	return Resolve_WSL_Program();
+}
 
 /** Clear cached WSL/KVM probe results (e.g. after Settings Probe). */
 void WSL_Clear_Probe_Cache()
@@ -188,12 +223,24 @@ bool WSL_Is_Available( bool force_refresh )
 			return g_wsl_avail;
 	}
 
-	// Prefer a cheap execute probe — `wsl --status` is UTF-16 and often slow to start.
+	// Listing distros only proves WSL is installed. A Store/MSIX process can
+	// still fail to execute inside a distro (missing vhdx, App Execution alias,
+	// or a blocked PATH lookup of wsl.exe). Require a real command.
 	bool ok = Run_WSL( QStringList() << QStringLiteral( "-e" ) << QStringLiteral( "true" ),
 	                   kWslTimeoutMs );
 	if( ! ok )
 		ok = Run_WSL( QStringList() << QStringLiteral( "--" ) << QStringLiteral( "true" ),
 		              kWslTimeoutMs );
+	if( ! ok )
+	{
+		QString listed;
+		if( Run_WSL( QStringList() << QStringLiteral( "-l" ) << QStringLiteral( "-q" ),
+		             8000, &listed ) && ! listed.trimmed().isEmpty() )
+		{
+			AQWarning( "WSL_Is_Available",
+			           QStringLiteral( "WSL is installed, but the distro could not run a command" ) );
+		}
+	}
 
 	QMutexLocker lock( &g_wsl_cache_mutex );
 	g_wsl_avail = ok;
@@ -344,7 +391,7 @@ bool WSL_Run_Privileged_Script( const QString &distro, const QString &script, in
 	     << QStringLiteral( "sh" ) << QStringLiteral( "-c" ) << script;
 
 	QProcess p;
-	p.start( QStringLiteral( "wsl.exe" ), args );
+	p.start( WSL_Program(), args );
 	if( ! p.waitForStarted( 5000 ) )
 	{
 		password.fill( QLatin1Char( '\0' ) );
@@ -559,6 +606,7 @@ static QString Rewrite_Drive_File_Option( const QString &opt )
 			key == QLatin1String( "filename" ) ||
 			key == QLatin1String( "file.filename" ) ||
 			key == QLatin1String( "romfile" ) ||
+			key == QLatin1String( "splash" ) ||
 			key.endsWith( QLatin1String( ".filename" ) ) ||
 			key.endsWith( QLatin1String( ".path" ) ) ||
 			key == QLatin1String( "trustcache" ) ||
@@ -616,7 +664,8 @@ QStringList Rewrite_Args_For_WSL( const QStringList &win_args )
 
 		if( a == QLatin1String( "-drive" ) || a == QLatin1String( "-blockdev" ) ||
 		    a == QLatin1String( "-fsdev" ) || a == QLatin1String( "-chardev" ) ||
-		    a == QLatin1String( "-machine" ) || a == QLatin1String( "-device" ) )
+		    a == QLatin1String( "-machine" ) || a == QLatin1String( "-device" ) ||
+		    a == QLatin1String( "-boot" ) )
 		{
 			out << a;
 			if( i + 1 < win_args.size() )
@@ -1162,7 +1211,7 @@ QString WSL_Pick_Audio_Backend( const QString &distro,
 		QString out;
 		// help often exits non-zero; still capture stdout/stderr text
 		QProcess p;
-		p.start( QStringLiteral( "wsl.exe" ), probe );
+		p.start( WSL_Program(), probe );
 		if( ! p.waitForFinished( kWslTimeoutMs ) )
 		{
 			p.kill();
@@ -1240,7 +1289,7 @@ static bool WSL_Run_Argv( const QString &distro, const QStringList &cmd, int tim
 	     << QStringLiteral( "-e" );
 	args << cmd;
 	QProcess p;
-	p.start( QStringLiteral( "wsl.exe" ), args );
+	p.start( WSL_Program(), args );
 	if( ! p.waitForFinished( timeout_ms ) )
 	{
 		p.kill();
@@ -1271,7 +1320,7 @@ static QString WSL_Distro_Arch( const QString &distro )
 		args << QStringLiteral( "-d" ) << d;
 	args << QStringLiteral( "-e" ) << QStringLiteral( "uname" ) << QStringLiteral( "-m" );
 	QProcess p;
-	p.start( QStringLiteral( "wsl.exe" ), args );
+	p.start( WSL_Program(), args );
 	if( ! p.waitForFinished( 15000 ) )
 	{
 		p.kill();
@@ -1495,6 +1544,7 @@ bool WSL_Install_Bundled_Qemu( const QString &distro, const QString &wsl_dest )
 #else // ! Q_OS_WIN
 
 void WSL_Clear_Probe_Cache() {}
+QString WSL_Program() { return QString(); }
 bool WSL_Is_Available( bool ) { return false; }
 bool WSL_Has_KVM( const QString &, bool ) { return false; }
 bool WSL_Ensure_KVM_Access( const QString & ) { return false; }

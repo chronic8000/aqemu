@@ -657,7 +657,7 @@
                     <number>-1</number>
                    </property>
                    <property name="maxCount">
-                    <number>8</number>
+                    <number>256</number>
                    </property>
                    <property name="sizeAdjustPolicy">
                     <enum>QComboBox::AdjustToMinimumContentsLength</enum>
@@ -1508,7 +1508,7 @@
                  <item>
                   <widget class="QComboBox" name="CB_Audiodev_Backend">
                    <property name="toolTip">
-                    <string>Host playback for this VM. Windows x64 uses DirectSound. Windows ARM has no safe speaker driver in this QEMU, so the card stays quiet instead of failing the launch. Linux, including WSL, uses ALSA when that system has it. Spice is used only when the launch also passes -spice.</string>
+                    <string>Host playback for this VM. Windows uses DirectSound when this QEMU build lists it. If the method is none, the guest sound card stays quiet. Linux, including WSL, uses ALSA when that system has it. Spice is used only when the launch also passes -spice.</string>
                    </property>
                    <item>
                     <property name="text">

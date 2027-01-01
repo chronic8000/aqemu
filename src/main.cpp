@@ -66,6 +66,7 @@
 #include "main.h"
 #include "Service.h"
 #include "Crash_Report.h"
+#include "Debug_Control.h"
 
 const char USAGE[] =
 R"(Usage: aqemu [options]
@@ -172,9 +173,29 @@ static void AQEMU_Qt_Message_Handler( QtMsgType type, const QMessageLogContext &
         abort();
 }
 
+int AQEMU_Main::Debug_Load_Settings()
+{
+    return load_settings();
+}
+
 int AQEMU_Main::main(int argc, char *argv[])
 {
     AQ_Install_Crash_Handler();
+
+    if( AQ_Debug_Control_Requested( argc, argv ) )
+    {
+        QString script_path;
+        QString result_path;
+        AQ_Debug_Control_Parse_Args( argc, argv, &script_path, &result_path );
+        application = new AQ_Application( argc, argv );
+        AQ_Install_Crash_Handler();
+        AQ_Apply_App_Style( application );
+        AQEMU_Service::get().setMain( this );
+        AQEMU_Service::get().setMainWindow( true );
+        AQEMU_Service::get().ensureInitialized();
+        const int rc = AQ_Debug_Control_Run( this, script_path, result_path );
+        return rc;
+    }
 #if defined(AQEMU_ENABLE_CONSOLE) || defined(DEBUG)
 #ifdef Q_OS_WIN32
     if( _isatty( _fileno( stdout ) ) )
@@ -393,6 +414,9 @@ void AQEMU_Main::load_language()
 void AQEMU_Main::first_start_wizard()
 {
     // Is this the first start of AQEMU on this computer?
+    if( AQ_Debug_Control_Active() )
+        return;
+
     if( settings->value("First_Start", "yes").toString() == "yes" )
     {
         First_Start_Wizard first_start_win( NULL );

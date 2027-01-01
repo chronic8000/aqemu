@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include <QRegExp>
 #include <QSettings>
 #include <QStringList>
+#include <QSysInfo>
 
 #include "QEMU_Probe_Catalog.h"
 #include "Utils.h"
@@ -86,25 +88,34 @@ void Apply_Audio_Token( VM::Sound_Cards &audio, const QString &name )
 		audio.Audio_PC_Speaker = true;
 }
 
+QStringList Catalog_Folder_Candidates( const QString &folder_name );
+
+QString Host_Probe_Folder()
+{
+	// Catalogs follow the AQEMU binary, not the physical CPU. An x64 AQEMU
+	// running under emulation still ships the x64 QEMU probe.
+	const QString arch = QSysInfo::buildCpuArchitecture().toLower();
+	if( arch.contains( QLatin1String( "x86_64" ) ) || arch.contains( QLatin1String( "amd64" ) ) )
+		return QStringLiteral( "qemu_probe_full_v3_x64" );
+	return QStringLiteral( "qemu_probe_full_v3" );
+}
+
 QStringList Candidate_Probe_Dirs()
 {
 	QStringList dirs;
 	const QString app = QCoreApplication::applicationDirPath();
-	dirs << QDir::cleanPath( app + "/qemu_probe_full_v3" );
-	dirs << QDir::cleanPath( app + "/../qemu_probe_full_v3" );
-	dirs << QDir::cleanPath( app + "/../../qemu_probe_full_v3" );
-	dirs << QDir::cleanPath( app + "/../../../qemu_probe_full_v3" );
+	const QString folder = Host_Probe_Folder();
+	dirs << Catalog_Folder_Candidates( folder );
+	if( folder != QLatin1String( "qemu_probe_full_v3" ) )
+		dirs << Catalog_Folder_Candidates( QStringLiteral( "qemu_probe_full_v3" ) );
 
 	QSettings s;
 	const QString data = s.value( "AQEMU_Data_Folder", "" ).toString();
 	if( ! data.isEmpty() )
-		dirs << QDir::cleanPath( data + "/qemu_probe_full_v3" );
+		dirs << QDir::cleanPath( data + QLatin1Char( '/' ) + folder );
 
-	dirs << QDir::cleanPath( QStringLiteral( "/usr/share/aqemu/qemu_probe_full_v3" ) );
-	dirs << QDir::cleanPath( QStringLiteral( "/usr/local/share/aqemu/qemu_probe_full_v3" ) );
-
-	// Dev tree next to sources when running from build_win/
-	dirs << QDir::cleanPath( app + "/../qemu_probe_full_v3" );
+	dirs << QDir::cleanPath( QStringLiteral( "/usr/share/aqemu/" ) + folder );
+	dirs << QDir::cleanPath( QStringLiteral( "/usr/local/share/aqemu/" ) + folder );
 
 	dirs.removeDuplicates();
 	return dirs;
@@ -238,9 +249,12 @@ QString Binary_Hint()
 QString Resolve_Catalog_Dir( const QString &hint )
 {
 	const QString n = QDir::fromNativeSeparators( hint ).toLower();
-	const bool x64 = n.contains( QLatin1String( "qemu_probe_full_v3_x64" ) )
+	const bool named_x64 = n.contains( QLatin1String( "qemu_probe_full_v3_x64" ) )
 		|| ( n.contains( QLatin1String( "qemu-install" ) )
 		     && ! n.contains( QLatin1String( "arm64" ) ) );
+	const bool named_arm = n.contains( QLatin1String( "qemu-install-arm64" ) )
+		|| n.contains( QLatin1String( "qemu_probe_full_v3/" ) );
+	const bool x64 = named_x64 || ( ! named_arm && Host_Probe_Folder() == QLatin1String( "qemu_probe_full_v3_x64" ) );
 	if( x64 )
 	{
 		const QString d = First_Catalog_Dir( Catalog_Folder_Candidates( QStringLiteral( "qemu_probe_full_v3_x64" ) ) );
@@ -738,6 +752,14 @@ bool QEMU_Probe_Catalog::Load_Architecture( const QString &computer_type_or_bina
 	if( dir.isEmpty() )
 		return false;
 
+	static QHash<QString, Available_Devices> s_arch_cache;
+	const QString cache_key = dir + QLatin1Char( '|' ) + key;
+	if( s_arch_cache.contains( cache_key ) )
+	{
+		out = s_arch_cache.value( cache_key );
+		return true;
+	}
+
 	const QString path = QDir( dir ).filePath( key + ".json" );
 	QFile f( path );
 	if( ! f.open( QIODevice::ReadOnly ) )
@@ -805,6 +827,7 @@ bool QEMU_Probe_Catalog::Load_Architecture( const QString &computer_type_or_bina
 		return false;
 
 	out = ad;
+	s_arch_cache.insert( cache_key, ad );
 	AQDebug( "QEMU_Probe_Catalog::Load_Architecture",
 	         QString( "Loaded %1: machines=%2 cpus=%3 net=%4 video=%5" )
 	             .arg( key )
@@ -869,20 +892,28 @@ QString QEMU_Probe_Catalog::First_Available_CPU( const QString &computer_type_or
 bool QEMU_Probe_Catalog::Merge_Into( Available_Devices &dev )
 {
 	Available_Devices probe;
-	const QString key_src = ! dev.System.QEMU_Name.isEmpty()
+	QString key_src = ! dev.System.QEMU_Name.isEmpty()
 		? dev.System.QEMU_Name
 		: dev.System.Caption;
 	if( ! Load_Architecture( key_src, probe ) )
-		return false;
+	{
+		if( dev.System.Caption.isEmpty() || dev.System.Caption == key_src
+		    || ! Load_Architecture( dev.System.Caption, probe ) )
+			return false;
+	}
+	if( dev.System.QEMU_Name.isEmpty() && probe.System.QEMU_Name.startsWith( QLatin1String( "qemu-system-" ) ) )
+		dev.System.QEMU_Name = probe.System.QEMU_Name;
 
 	if( ! probe.Machine_List.isEmpty() )
 		dev.Machine_List = probe.Machine_List;
 	if( ! probe.CPU_List.isEmpty() )
 		dev.CPU_List = probe.CPU_List;
-	if( ! probe.Network_Card_List.isEmpty() )
-		dev.Network_Card_List = probe.Network_Card_List;
-	if( ! probe.Video_Card_List.isEmpty() )
-		dev.Video_Card_List = probe.Video_Card_List;
+	// An empty probe list means this binary has no such device. Keep that,
+	// otherwise a previous default such as e1000 stays selectable.
+	dev.Network_Card_List = probe.Network_Card_List;
+	// Load_Architecture always records "none". Assign the probe list even when
+	// this binary has no framebuffer, so a leftover std/cg3 default cannot stay.
+	dev.Video_Card_List = probe.Video_Card_List;
 	if( ! probe.Storage_Device_List.isEmpty() )
 		dev.Storage_Device_List = probe.Storage_Device_List;
 	if( ! probe.Sound_Device_List.isEmpty() )

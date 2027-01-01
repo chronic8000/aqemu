@@ -74,6 +74,7 @@ class Spice_View : public Guest_Display_View
 
 	private slots:
 		void Pump_GLib();
+		void On_Handshake_Timeout();
 
 	private:
 #if defined(AQEMU_HAVE_SPICE_GLIB) || defined(AQEMU_HAVE_SPICE_GTK)
@@ -110,6 +111,7 @@ class Spice_View : public Guest_Display_View
 
 		QLabel *Status;
 		QTimer *Glib_Timer;
+		QTimer *Handshake_Timer;
 		QString Host;
 		int Port;
 		bool Connected_Flag;

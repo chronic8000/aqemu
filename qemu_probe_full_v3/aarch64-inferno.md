@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `aarch64-inferno`
 
 - **Architecture Target:** `aarch64-inferno`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-aarch64-inferno.exe`
-- **Probed At:** 2026-10-25T21:37:28.561157
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-aarch64-inferno.exe`
+- **Probed At:** 2027-01-01T18:21:36.935353
 - **Fallback Machine Used for Context:** `virt`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.

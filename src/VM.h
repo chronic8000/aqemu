@@ -145,6 +145,7 @@ class Virtual_Machine: public QObject
 		QString Get_Current_Emulator_Binary_Path( const QString &names ) const;
 		
         QString Get_State_Text() const;
+        QString Get_QEMU_Stderr_History() const { return QEMU_Stderr_History; }
 		VM::VM_State Get_State() const;
 		void Set_State( VM::VM_State s, bool real_poewer_off = false );
 		
@@ -650,6 +651,9 @@ class Virtual_Machine: public QObject
 		/** Launch this VM via wsl.exe + Linux QEMU (KVM) on Windows. */
 		bool Use_Launch_Via_WSL() const;
 		void Use_Launch_Via_WSL( bool use );
+		/** Path this start actually took. The saved WSL preference stays unchanged. */
+		bool Use_WSL_Runtime() const;
+		void Clear_WSL_Runtime();
 
 		/** AMD GPU VFIO passthrough for Intel macOS Metal (native Linux only). */
 		bool Use_GPU_Passthrough() const;
@@ -822,6 +826,7 @@ class Virtual_Machine: public QObject
 		void QEMU_Started();
 		void QEMU_Finished( int exitCode, QProcess::ExitStatus exitStatus );
 		void Connect_Embedded_QMP();
+		void Unblock_Windows_Guest_Pipes();
 		void Firmware_Setup_Send_Esc();
 		void Force_Kill_QEMU();
 		void Force_Kill_QEMU_Hard();
@@ -1044,6 +1049,8 @@ class Virtual_Machine: public QObject
 		QString OpenCore_Boot_Path;
 		QString Mac_Recovery_Image_Path;
 		bool Launch_Via_WSL;
+		bool WSL_Runtime;
+		bool WSL_Runtime_Active;
 
 		bool GPU_Passthrough;
 		QString GPU_PCI_Address;
@@ -1114,6 +1121,7 @@ class Virtual_Machine: public QObject
 		QString Guest_Agent_Socket;
 		QString Guest_Files_Socket;
 		int QMP_Connect_Attempts;
+		int Guest_Pipe_Unblock_Attempts;
 		class QMP_Client *QMP;
 		
 		// Additional Windows

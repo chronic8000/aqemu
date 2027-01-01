@@ -1,9 +1,9 @@
 # QEMU Complete Architecture capability map: `ppc`
 
 - **Architecture Target:** `ppc`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-ppc.exe`
-- **Probed At:** 2026-10-25T21:37:45.391691
-- **Fallback Machine Used for Context:** `mac99`
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-ppc.exe`
+- **Probed At:** 2027-01-01T18:22:49.127612
+- **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
 
@@ -59,22 +59,22 @@ Available CPUs:
   740_v1.0         PVR 00080100
   740e             PVR 00080100
   750_v1.0         PVR 00080100
-  750_v2.0         PVR 00080200
   740_v2.0         PVR 00080200
+  750_v2.0         PVR 00080200
   750e             PVR 00080200
-  750_v2.1         PVR 00080201
   740_v2.1         PVR 00080201
-  750_v2.2         PVR 00080202
+  750_v2.1         PVR 00080201
   740_v2.2         PVR 00080202
-  750_v3.0         PVR 00080300
+  750_v2.2         PVR 00080202
   740_v3.0         PVR 00080300
+  750_v3.0         PVR 00080300
+  740_v3.1         PVR 00080301
+  740              (alias for 740_v3.1)
+  arthur           (alias for 740_v3.1)
   750_v3.1         PVR 00080301
   750              (alias for 750_v3.1)
   typhoon          (alias for 750_v3.1)
   g3               (alias for 750_v3.1)
-  740_v3.1         PVR 00080301
-  740              (alias for 740_v3.1)
-  arthur           (alias for 740_v3.1)
   750cx_v1.0       PVR 00082100
   750cx_v2.0       PVR 00082200
   750cx_v2.1       PVR 00082201
@@ -88,24 +88,24 @@ Available CPUs:
   750cxe_v3.1      PVR 00082311
   745_v1.0         PVR 00083100
   755_v1.0         PVR 00083100
-  755_v1.1         PVR 00083101
   745_v1.1         PVR 00083101
-  755_v2.0         PVR 00083200
+  755_v1.1         PVR 00083101
   745_v2.0         PVR 00083200
-  755_v2.1         PVR 00083201
+  755_v2.0         PVR 00083200
   745_v2.1         PVR 00083201
-  755_v2.2         PVR 00083202
+  755_v2.1         PVR 00083201
   745_v2.2         PVR 00083202
-  755_v2.3         PVR 00083203
+  755_v2.2         PVR 00083202
   745_v2.3         PVR 00083203
-  755_v2.4         PVR 00083204
+  755_v2.3         PVR 00083203
   745_v2.4         PVR 00083204
-  755_v2.5         PVR 00083205
+  755_v2.4         PVR 00083204
   745_v2.5         PVR 00083205
-  755_v2.6         PVR 00083206
+  755_v2.5         PVR 00083205
   745_v2.6         PVR 00083206
-  755_v2.7         PVR 00083207
+  755_v2.6         PVR 00083206
   745_v2.7         PVR 00083207
+  755_v2.7         PVR 00083207
   745_v2.8         PVR 00083208
   745              (alias for 745_v2.8)
   755_v2.8         PVR 00083208
@@ -152,37 +152,37 @@ Available CPUs:
   mpc8264_hip3     (alias for g2hip3)
   mpc8265_hip3     (alias for g2hip3)
   mpc8266_hip3     (alias for g2hip3)
+  e300c1           PVR 00830010
   mpc8343          PVR 00830010
-  mpc8349a         PVR 00830010
+  mpc8343a         PVR 00830010
+  mpc8343e         PVR 00830010
+  mpc8343ea        PVR 00830010
+  mpc8347ap        PVR 00830010
   mpc8347at        PVR 00830010
   mpc8347a         (alias for mpc8347at)
-  e300c1           PVR 00830010
-  mpc8343ea        PVR 00830010
-  mpc8349e         PVR 00830010
-  mpc8347ep        PVR 00830010
-  mpc8347p         PVR 00830010
   mpc8347eap       PVR 00830010
-  mpc8349          PVR 00830010
-  mpc8347et        PVR 00830010
-  mpc8347e         (alias for mpc8347et)
-  mpc8347t         PVR 00830010
-  mpc8347          (alias for mpc8347t)
-  mpc8343a         PVR 00830010
   mpc8347eat       PVR 00830010
   mpc8347ea        (alias for mpc8347eat)
-  mpc8347ap        PVR 00830010
+  mpc8347ep        PVR 00830010
+  mpc8347et        PVR 00830010
+  mpc8347e         (alias for mpc8347et)
+  mpc8347p         PVR 00830010
+  mpc8347t         PVR 00830010
+  mpc8347          (alias for mpc8347t)
+  mpc8349          PVR 00830010
+  mpc8349a         PVR 00830010
+  mpc8349e         PVR 00830010
   mpc8349ea        PVR 00830010
-  mpc8343e         PVR 00830010
   e300c2           PVR 00840010
   e300c3           PVR 00850010
   e300             (alias for e300c3)
-  mpc8379e         PVR 00860010
   e300c4           PVR 00860010
-  mpc8377e         PVR 00860010
   mpc8377          PVR 00860010
+  mpc8377e         PVR 00860010
   mpc8378          PVR 00860010
-  mpc8379          PVR 00860010
   mpc8378e         PVR 00860010
+  mpc8379          PVR 00860010
+  mpc8379e         PVR 00860010
   740p             PVR 10080000
   750p             PVR 10080000
   conan/doyle      (alias for 750p)
@@ -210,9 +210,9 @@ Available CPUs:
   npe405h2         PVR 41410140
   405ez            PVR 41511460
   npe405l          PVR 416100c0
-  stb04            PVR 41810000
   405d4            PVR 41810000
   405              (alias for 405d4)
+  stb04            PVR 41810000
   405lp            PVR 41f10000
   PPE42            PVR 42000000
   PPE42X           PVR 42100000
@@ -227,16 +227,16 @@ Available CPUs:
   750fx_v2.0       PVR 70000200
   750fx_v2.1       PVR 70000201
   750fx_v2.2       PVR 70000202
+  750fl            PVR 70000203
   750fx_v2.3       PVR 70000203
   750fx            (alias for 750fx_v2.3)
-  750fl            PVR 70000203
   750gx_v1.0       PVR 70020100
   750gx_v1.1       PVR 70020101
   750gl            PVR 70020102
   750gx_v1.2       PVR 70020102
   750gx            (alias for 750gx_v1.2)
-  440-xilinx-w-dfpu PVR 7ff21910
   440-xilinx       PVR 7ff21910
+  440-xilinx-w-dfpu PVR 7ff21910
   7450_v1.0        PVR 80000100
   7450_v1.1        PVR 80000101
   7450_v1.2        PVR 80000102
@@ -245,25 +245,25 @@ Available CPUs:
   7450_v2.1        PVR 80000201
   7450             (alias for 7450_v2.1)
   vger             (alias for 7450_v2.1)
-  7451_v2.3        PVR 80000203
-  7451             (alias for 7451_v2.3)
   7441_v2.3        PVR 80000203
   7441             (alias for 7441_v2.3)
-  7451_v2.10       PVR 80000210
+  7451_v2.3        PVR 80000203
+  7451             (alias for 7451_v2.3)
   7441_v2.10       PVR 80000210
-  7455_v1.0        PVR 80010100
+  7451_v2.10       PVR 80000210
   7445_v1.0        PVR 80010100
+  7455_v1.0        PVR 80010100
   7445_v2.1        PVR 80010201
   7455_v2.1        PVR 80010201
+  7445_v3.2        PVR 80010302
+  7445             (alias for 7445_v3.2)
   7455_v3.2        PVR 80010302
   7455             (alias for 7455_v3.2)
   apollo6          (alias for 7455_v3.2)
-  7445_v3.2        PVR 80010302
-  7445             (alias for 7445_v3.2)
-  7455_v3.3        PVR 80010303
   7445_v3.3        PVR 80010303
-  7455_v3.4        PVR 80010304
+  7455_v3.3        PVR 80010303
   7445_v3.4        PVR 80010304
+  7455_v3.4        PVR 80010304
   7447_v1.0        PVR 80020100
   7457_v1.0        PVR 80020100
   7447_v1.1        PVR 80020101
@@ -272,19 +272,19 @@ Available CPUs:
   7457_v1.2        PVR 80020102
   7457             (alias for 7457_v1.2)
   apollo7          (alias for 7457_v1.2)
+  7447a_v1.0       PVR 80030100
   7457a_v1.0       PVR 80030100
   apollo7pm        (alias for 7457a_v1.0)
-  7447a_v1.0       PVR 80030100
-  7457a_v1.1       PVR 80030101
   7447a_v1.1       PVR 80030101
-  7457a_v1.2       PVR 80030102
-  7457a            (alias for 7457a_v1.2)
+  7457a_v1.1       PVR 80030101
   7447a_v1.2       PVR 80030102
   7447a            (alias for 7447a_v1.2)
-  mpc8641d         PVR 80040010
-  mpc8610          PVR 80040010
+  7457a_v1.2       PVR 80030102
+  7457a            (alias for 7457a_v1.2)
   e600             PVR 80040010
+  mpc8610          PVR 80040010
   mpc8641          PVR 80040010
+  mpc8641d         PVR 80040010
   7448_v1.0        PVR 80040100
   7448_v1.1        PVR 80040101
   7448_v2.0        PVR 80040200
@@ -297,83 +297,83 @@ Available CPUs:
   7410_v1.4        PVR 800c1104
   7410             (alias for 7410_v1.4)
   nitro            (alias for 7410_v1.4)
-  mpc8540_v10      PVR 80200010
   e500_v10         PVR 80200010
+  mpc8540_v10      PVR 80200010
   mpc8560_v10      PVR 80200010
-  mpc8560_v20      PVR 80200020
-  mpc8560_v21      PVR 80200020
-  mpc8560          (alias for mpc8560_v21)
-  mpc8555_v10      PVR 80200020
-  mpc8555e_v10     PVR 80200020
-  mpc8555_v11      PVR 80200020
-  mpc8555          (alias for mpc8555_v11)
-  mpc8541_v10      PVR 80200020
-  mpc8541_v11      PVR 80200020
-  mpc8541          (alias for mpc8541_v11)
-  mpc8555e_v11     PVR 80200020
-  mpc8555e         (alias for mpc8555e_v11)
-  mpc8541e_v10     PVR 80200020
-  mpc8541e_v11     PVR 80200020
-  mpc8541e         (alias for mpc8541e_v11)
+  e500_v20         PVR 80200020
+  e500v1           (alias for e500_v20)
   mpc8540_v20      PVR 80200020
   mpc8540_v21      PVR 80200020
   mpc8540          (alias for mpc8540_v21)
-  e500_v20         PVR 80200020
-  e500v1           (alias for e500_v20)
-  mpc8543e_v10     PVR 80210010
-  mpc8543_v10      PVR 80210010
-  mpc8548e_v10     PVR 80210010
+  mpc8541_v10      PVR 80200020
+  mpc8541_v11      PVR 80200020
+  mpc8541          (alias for mpc8541_v11)
+  mpc8541e_v10     PVR 80200020
+  mpc8541e_v11     PVR 80200020
+  mpc8541e         (alias for mpc8541e_v11)
+  mpc8555_v10      PVR 80200020
+  mpc8555_v11      PVR 80200020
+  mpc8555          (alias for mpc8555_v11)
+  mpc8555e_v10     PVR 80200020
+  mpc8555e_v11     PVR 80200020
+  mpc8555e         (alias for mpc8555e_v11)
+  mpc8560_v20      PVR 80200020
+  mpc8560_v21      PVR 80200020
+  mpc8560          (alias for mpc8560_v21)
   e500v2_v10       PVR 80210010
+  mpc8543_v10      PVR 80210010
+  mpc8543e_v10     PVR 80210010
   mpc8548_v10      PVR 80210010
-  mpc8543e_v11     PVR 80210011
-  mpc8548e_v11     PVR 80210011
+  mpc8548e_v10     PVR 80210010
   mpc8543_v11      PVR 80210011
+  mpc8543e_v11     PVR 80210011
   mpc8548_v11      PVR 80210011
-  mpc8548_v20      PVR 80210020
-  mpc8547e_v20     PVR 80210020
-  mpc8545_v20      PVR 80210020
-  mpc8543e_v20     PVR 80210020
-  mpc8548e_v20     PVR 80210020
-  mpc8543_v20      PVR 80210020
-  mpc8545e_v20     PVR 80210020
+  mpc8548e_v11     PVR 80210011
   e500v2_v20       PVR 80210020
+  mpc8543_v20      PVR 80210020
+  mpc8543e_v20     PVR 80210020
+  mpc8545_v20      PVR 80210020
+  mpc8545e_v20     PVR 80210020
+  mpc8547e_v20     PVR 80210020
+  mpc8548_v20      PVR 80210020
+  mpc8548e_v20     PVR 80210020
+  e500v2_v21       PVR 80210021
+  mpc8533_v10      PVR 80210021
+  mpc8533e_v10     PVR 80210021
+  mpc8543_v21      PVR 80210021
+  mpc8543          (alias for mpc8543_v21)
+  mpc8543e_v21     PVR 80210021
+  mpc8543e         (alias for mpc8543e_v21)
+  mpc8544_v10      PVR 80210021
+  mpc8544e_v10     PVR 80210021
+  mpc8545_v21      PVR 80210021
+  mpc8545          (alias for mpc8545_v21)
   mpc8545e_v21     PVR 80210021
   mpc8545e         (alias for mpc8545e_v21)
-  mpc8544_v10      PVR 80210021
-  mpc8533e_v10     PVR 80210021
-  mpc8544e_v10     PVR 80210021
   mpc8547e_v21     PVR 80210021
   mpc8547e         (alias for mpc8547e_v21)
   mpc8548_v21      PVR 80210021
   mpc8548          (alias for mpc8548_v21)
-  mpc8545_v21      PVR 80210021
-  mpc8545          (alias for mpc8545_v21)
-  mpc8543e_v21     PVR 80210021
-  mpc8543e         (alias for mpc8543e_v21)
-  mpc8543_v21      PVR 80210021
-  mpc8543          (alias for mpc8543_v21)
   mpc8548e_v21     PVR 80210021
   mpc8548e         (alias for mpc8548e_v21)
-  e500v2_v21       PVR 80210021
-  mpc8533_v10      PVR 80210021
-  mpc8544_v11      PVR 80210022
-  mpc8544          (alias for mpc8544_v11)
-  mpc8568e         PVR 80210022
-  mpc8533e_v11     PVR 80210022
-  mpc8533e         (alias for mpc8533e_v11)
-  mpc8544e_v11     PVR 80210022
-  mpc8544e         (alias for mpc8544e_v11)
-  mpc8567          PVR 80210022
-  mpc8567e         PVR 80210022
-  mpc8568          PVR 80210022
   e500v2_v22       PVR 80210022
   e500             (alias for e500v2_v22)
   e500v2           (alias for e500v2_v22)
   mpc8533_v11      PVR 80210022
   mpc8533          (alias for mpc8533_v11)
-  mpc8572e         PVR 80210030
+  mpc8533e_v11     PVR 80210022
+  mpc8533e         (alias for mpc8533e_v11)
+  mpc8544_v11      PVR 80210022
+  mpc8544          (alias for mpc8544_v11)
+  mpc8544e_v11     PVR 80210022
+  mpc8544e         (alias for mpc8544e_v11)
+  mpc8567          PVR 80210022
+  mpc8567e         PVR 80210022
+  mpc8568          PVR 80210022
+  mpc8568e         PVR 80210022
   e500v2_v30       PVR 80210030
   mpc8572          PVR 80210030
+  mpc8572e         PVR 80210030
   e500mc           PVR 80230020
   g2h4             PVR 80811010
   g2hip4           PVR 80811014
@@ -394,15 +394,15 @@ Available CPUs:
   g2le             PVR 80820010
   g2gp             PVR 80821010
   g2legp           PVR 80822010
-  mpc5200b_v20     PVR 80822011
+  g2legp1          PVR 80822011
   mpc5200_v10      PVR 80822011
-  mpc5200b_v21     PVR 80822011
-  mpc5200b         (alias for mpc5200b_v21)
   mpc5200_v11      PVR 80822011
   mpc5200_v12      PVR 80822011
   mpc52xx          (alias for mpc5200_v12)
   mpc5200          (alias for mpc5200_v12)
-  g2legp1          PVR 80822011
+  mpc5200b_v20     PVR 80822011
+  mpc5200b_v21     PVR 80822011
+  mpc5200b         (alias for mpc5200b_v21)
   g2legp3          PVR 80822013
   mpc82xx          (alias for g2legp3)
   powerquicc-ii    (alias for g2legp3)
@@ -423,18 +423,20 @@ Total items listed: 385
 ```text
 Controller/Bridge/Hub devices:
 name "i82378", bus PCI
-name "i82801b11-bridge", bus PCI
-name "ioh3420", bus PCI, desc "Intel IOH device id 3420 PCIE Root Port"
+name "i82801b11-bridge", bus PCI, secure
+name "ioh3420", bus PCI, desc "Intel IOH device id 3420 PCIE Root Port", secure
 name "macio-newworld", bus PCI
 name "macio-oldworld", bus PCI
-name "pci-bridge", bus PCI, desc "Standard PCI Bridge"
-name "pci-bridge-seat", bus PCI, desc "Standard PCI Bridge (multiseat)"
-name "pcie-pci-bridge", bus PCI
-name "pcie-root-port", bus PCI, desc "PCI Express Root Port"
-name "usb-host", bus usb-bus
-name "usb-hub", bus usb-bus
-name "x3130-upstream", bus PCI, desc "TI X3130 Upstream Port of PCI Express Switch"
-name "xio3130-downstream", bus PCI, desc "TI X3130 Downstream Port of PCI Express Switch"
+name "pci-bridge", bus PCI, desc "Standard PCI Bridge", secure
+name "pci-bridge-seat", bus PCI, desc "Standard PCI Bridge (multiseat)", secure
+name "pcie-downstream-port", bus PCI, desc "PCI Express Downstream Port", secure
+name "pcie-pci-bridge", bus PCI, secure
+name "pcie-root-port", bus PCI, desc "PCI Express Root Port", secure
+name "pcie-upstream-port", bus PCI, desc "PCI Express Upstream Port", secure
+name "usb-host", bus usb-bus, secure
+name "usb-hub", bus usb-bus, secure
+name "x3130-upstream", bus PCI, desc "TI X3130 Upstream Port of PCI Express Switch", secure
+name "xio3130-downstream", bus PCI, desc "TI X3130 Downstream Port of PCI Express Switch", secure
 
 USB devices:
 name "ich9-usb-ehci1", bus PCI
@@ -445,11 +447,11 @@ name "ich9-usb-uhci3", bus PCI
 name "ich9-usb-uhci4", bus PCI
 name "ich9-usb-uhci5", bus PCI
 name "ich9-usb-uhci6", bus PCI
-name "nec-usb-xhci", bus PCI
+name "nec-usb-xhci", bus PCI, secure
 name "pci-ohci", bus PCI, desc "Apple USB Controller"
 name "piix3-usb-uhci", bus PCI
 name "piix4-usb-uhci", bus PCI
-name "qemu-xhci", bus PCI
+name "qemu-xhci", bus PCI, secure
 name "usb-ehci", bus PCI
 
 Storage devices:
@@ -457,10 +459,10 @@ name "am53c974", bus PCI, desc "AMD Am53c974 PCscsi-PCI SCSI adapter"
 name "dc390", bus PCI, desc "Tekram DC-390 SCSI adapter"
 name "emmc", bus sd-bus, desc "eMMC"
 name "floppy", bus floppy-bus, desc "virtual floppy drive"
-name "ich9-ahci", bus PCI, alias "ahci"
-name "ide-cd", bus IDE, desc "virtual IDE CD-ROM"
+name "ich9-ahci", bus PCI, alias "ahci", secure
+name "ide-cd", bus IDE, desc "virtual IDE CD-ROM", secure
 name "ide-cf", bus IDE, desc "virtual CompactFlash card"
-name "ide-hd", bus IDE, desc "virtual IDE disk"
+name "ide-hd", bus IDE, desc "virtual IDE disk", secure
 name "isa-fdc", bus ISA, desc "virtual floppy controller"
 name "isa-ide", bus ISA
 name "lsi53c810", bus PCI
@@ -472,30 +474,30 @@ name "nvme", bus PCI, desc "Non-Volatile Memory Express"
 name "nvme-ns", bus nvme-bus, desc "Virtual NVMe namespace"
 name "nvme-subsys", desc "Virtual NVMe subsystem"
 name "pvscsi", bus PCI
-name "scsi-cd", bus SCSI, desc "virtual SCSI CD-ROM"
-name "scsi-hd", bus SCSI, desc "virtual SCSI disk"
+name "scsi-cd", bus SCSI, desc "virtual SCSI CD-ROM", secure
+name "scsi-hd", bus SCSI, desc "virtual SCSI disk", secure
 name "sd-card", bus sd-bus
 name "sd-card-spi", bus sd-bus, desc "SD SPI"
 name "sdhci-pci", bus PCI
 name "sii3112", bus PCI, desc "SiI3112A SATA controller"
 name "ufs", bus PCI, desc "Universal Flash Storage"
-name "usb-bot", bus usb-bus
-name "usb-storage", bus usb-bus
+name "usb-bot", bus usb-bus, secure
+name "usb-storage", bus usb-bus, secure
 name "usb-uas", bus usb-bus
-name "virtio-blk-device", bus virtio-bus
-name "virtio-blk-pci", bus PCI, alias "virtio-blk"
-name "virtio-blk-pci-non-transitional", bus PCI
-name "virtio-blk-pci-transitional", bus PCI
-name "virtio-scsi-device", bus virtio-bus
-name "virtio-scsi-pci", bus PCI, alias "virtio-scsi"
-name "virtio-scsi-pci-non-transitional", bus PCI
-name "virtio-scsi-pci-transitional", bus PCI
+name "virtio-blk-device", bus virtio-bus, secure
+name "virtio-blk-pci", bus PCI, alias "virtio-blk", secure
+name "virtio-blk-pci-non-transitional", bus PCI, secure
+name "virtio-blk-pci-transitional", bus PCI, secure
+name "virtio-scsi-device", bus virtio-bus, secure
+name "virtio-scsi-pci", bus PCI, alias "virtio-scsi", secure
+name "virtio-scsi-pci-non-transitional", bus PCI, secure
+name "virtio-scsi-pci-transitional", bus PCI, secure
 
 Network devices:
-name "e1000", bus PCI, alias "e1000-82540em", desc "Intel Gigabit Ethernet"
-name "e1000-82544gc", bus PCI, desc "Intel Gigabit Ethernet"
-name "e1000-82545em", bus PCI, desc "Intel Gigabit Ethernet"
-name "e1000e", bus PCI, desc "Intel 82574L GbE Controller"
+name "e1000", bus PCI, alias "e1000-82540em", desc "Intel Gigabit Ethernet", secure
+name "e1000-82544gc", bus PCI, desc "Intel Gigabit Ethernet", secure
+name "e1000-82545em", bus PCI, desc "Intel Gigabit Ethernet", secure
+name "e1000e", bus PCI, desc "Intel 82574L GbE Controller", secure
 name "eTSEC", bus System, desc "Freescale Enhanced Three-Speed Ethernet Controller"
 name "i82550", bus PCI, desc "Intel i82550 Ethernet"
 name "i82551", bus PCI, desc "Intel i82551 Ethernet"
@@ -515,60 +517,62 @@ name "ne2k_isa", bus ISA
 name "ne2k_pci", bus PCI
 name "pcnet", bus PCI
 name "rocker", bus PCI, desc "Rocker Switch"
-name "rtl8139", bus PCI
+name "rtl8139", bus PCI, secure
 name "sungem", bus PCI
 name "tulip", bus PCI
 name "usb-net", bus usb-bus
-name "virtio-net-device", bus virtio-bus
-name "virtio-net-pci", bus PCI, alias "virtio-net"
-name "virtio-net-pci-non-transitional", bus PCI
-name "virtio-net-pci-transitional", bus PCI
+name "virtio-net-device", bus virtio-bus, secure
+name "virtio-net-pci", bus PCI, alias "virtio-net", secure
+name "virtio-net-pci-non-transitional", bus PCI, secure
+name "virtio-net-pci-transitional", bus PCI, secure
 name "vmxnet3", bus PCI, desc "VMWare Paravirtualized Ethernet v3"
 
 Input devices:
 name "adb-keyboard", bus apple-desktop-bus
 name "adb-mouse", bus apple-desktop-bus
-name "ccid-card-emulated", bus ccid-bus, desc "emulated smartcard"
-name "ccid-card-passthru", bus ccid-bus, desc "passthrough smartcard"
+name "ccid-card-emulated", bus ccid-bus, desc "emulated smartcard", secure
+name "ccid-card-passthru", bus ccid-bus, desc "passthrough smartcard", secure
 name "i8042", bus ISA
 name "ipoctal232", bus IndustryPack, desc "GE IP-Octal 232 8-channel RS-232 IndustryPack"
 name "isa-parallel", bus ISA
-name "isa-serial", bus ISA
-name "pci-serial", bus PCI
+name "isa-serial", bus ISA, secure
+name "pci-serial", bus PCI, secure
 name "pci-serial-2x", bus PCI
 name "pci-serial-4x", bus PCI
 name "tpci200", bus PCI, desc "TEWS TPCI200 IndustryPack carrier"
 name "usb-braille", bus usb-bus
-name "usb-ccid", bus usb-bus, desc "CCID Rev 1.1 smartcard reader"
-name "usb-kbd", bus usb-bus
-name "usb-mouse", bus usb-bus
+name "usb-ccid", bus usb-bus, desc "CCID Rev 1.1 smartcard reader", secure
+name "usb-kbd", bus usb-bus, secure
+name "usb-mouse", bus usb-bus, secure
 name "usb-serial", bus usb-bus
-name "usb-tablet", bus usb-bus
+name "usb-tablet", bus usb-bus, secure
 name "usb-wacom-tablet", bus usb-bus, desc "QEMU PenPartner Tablet"
-name "virtconsole", bus virtio-serial-bus
-name "virtio-keyboard-device", bus virtio-bus
-name "virtio-keyboard-pci", bus PCI, alias "virtio-keyboard"
-name "virtio-mouse-device", bus virtio-bus
-name "virtio-mouse-pci", bus PCI, alias "virtio-mouse"
-name "virtio-multitouch-device", bus virtio-bus
-name "virtio-multitouch-pci", bus PCI
-name "virtio-serial-device", bus virtio-bus
-name "virtio-serial-pci", bus PCI, alias "virtio-serial"
-name "virtio-serial-pci-non-transitional", bus PCI
-name "virtio-serial-pci-transitional", bus PCI
-name "virtio-tablet-device", bus virtio-bus
-name "virtio-tablet-pci", bus PCI, alias "virtio-tablet"
-name "virtserialport", bus virtio-serial-bus
+name "virtconsole", bus virtio-serial-bus, secure
+name "virtio-keyboard-device", bus virtio-bus, secure
+name "virtio-keyboard-pci", bus PCI, alias "virtio-keyboard", secure
+name "virtio-mouse-device", bus virtio-bus, secure
+name "virtio-mouse-pci", bus PCI, alias "virtio-mouse", secure
+name "virtio-multitouch-device", bus virtio-bus, secure
+name "virtio-multitouch-pci", bus PCI, secure
+name "virtio-serial-device", bus virtio-bus, secure
+name "virtio-serial-pci", bus PCI, alias "virtio-serial", secure
+name "virtio-serial-pci-non-transitional", bus PCI, secure
+name "virtio-serial-pci-transitional", bus PCI, secure
+name "virtio-tablet-device", bus virtio-bus, secure
+name "virtio-tablet-pci", bus PCI, alias "virtio-tablet", secure
+name "virtserialport", bus virtio-serial-bus, secure
 
 Display devices:
 name "ati-vga", bus PCI
-name "bochs-display", bus PCI
+name "bochs-display", bus PCI, secure
 name "cirrus-vga", bus PCI, desc "Cirrus CLGD 54xx VGA"
-name "secondary-vga", bus PCI
+name "secondary-vga", bus PCI, secure
 name "sm501", bus PCI, desc "SM501 Display Controller"
-name "VGA", bus PCI
-name "virtio-gpu-device", bus virtio-bus
-name "virtio-gpu-pci", bus PCI, alias "virtio-gpu"
+name "VGA", bus PCI, secure
+name "virtio-gpu-device", bus virtio-bus, secure
+name "virtio-gpu-gl-device", bus virtio-bus
+name "virtio-gpu-gl-pci", bus PCI, alias "virtio-gpu-gl"
+name "virtio-gpu-pci", bus PCI, alias "virtio-gpu", secure
 
 Sound devices:
 name "AC97", bus PCI, alias "ac97", desc "Intel 82801AA AC97 Audio"
@@ -576,21 +580,21 @@ name "adlib", bus ISA, desc "Yamaha YM3812 (OPL2)"
 name "cs4231a", bus ISA, desc "Crystal Semiconductor CS4231A"
 name "ES1370", bus PCI, alias "es1370", desc "ENSONIQ AudioPCI ES1370"
 name "gus", bus ISA, desc "Gravis Ultrasound GF1"
-name "hda-duplex", bus HDA, desc "HDA Audio Codec, duplex (line-out, line-in)"
-name "hda-micro", bus HDA, desc "HDA Audio Codec, duplex (speaker, microphone)"
-name "hda-output", bus HDA, desc "HDA Audio Codec, output-only (line-out)"
-name "ich9-intel-hda", bus PCI, desc "Intel HD Audio Controller (ich9)"
-name "intel-hda", bus PCI, desc "Intel HD Audio Controller (ich6)"
+name "hda-duplex", bus HDA, desc "HDA Audio Codec, duplex (line-out, line-in)", secure
+name "hda-micro", bus HDA, desc "HDA Audio Codec, duplex (speaker, microphone)", secure
+name "hda-output", bus HDA, desc "HDA Audio Codec, output-only (line-out)", secure
+name "ich9-intel-hda", bus PCI, desc "Intel HD Audio Controller (ich9)", secure
+name "intel-hda", bus PCI, desc "Intel HD Audio Controller (ich6)", secure
 name "sb16", bus ISA, desc "Creative Sound Blaster 16"
 name "usb-audio", bus usb-bus
-name "virtio-sound-device", bus virtio-bus
-name "virtio-sound-pci", bus PCI, alias "virtio-sound", desc "Virtio Sound"
+name "virtio-sound-device", bus virtio-bus, secure
+name "virtio-sound-pci", bus PCI, alias "virtio-sound", desc "Virtio Sound", secure
 
 Misc devices:
-name "acpi-erst", bus PCI, desc "ACPI Error Record Serialization Table (ERST) device"
+name "acpi-erst", bus PCI, desc "ACPI Error Record Serialization Table (ERST) device", secure
 name "at24c-eeprom", bus i2c-bus
 name "ctucan_pci", bus PCI, desc "CTU CAN PCI"
-name "ds1338", bus i2c-bus
+name "ds1338", bus i2c-bus, desc "DS1338 I2C RTC with 56-byte NV RAM"
 name "edu", bus PCI
 name "guest-loader", desc "Guest Loader"
 name "i2c-ddc", bus i2c-bus
@@ -600,31 +604,33 @@ name "iommu-testdev", bus PCI, desc "A test device for IOMMU"
 name "kvaser_pci", bus PCI, desc "Kvaser PCICANx"
 name "loader", desc "Generic Loader"
 name "m41t80", bus i2c-bus
-name "mc146818rtc", bus ISA
+name "mc146818rtc", bus ISA, secure
 name "mioe3680_pci", bus PCI, desc "Mioe3680 PCICANx"
 name "pc-testdev", bus ISA
 name "pci-testdev", bus PCI, desc "PCI Test Device"
 name "pcm3680_pci", bus PCI, desc "Pcm3680i PCICANx"
-name "pvpanic-pci", bus PCI
-name "uefi-vars-sysbus", bus System
-name "uefi-vars-x64", bus System
-name "usb-redir", bus usb-bus
-name "virtio-balloon-device", bus virtio-bus
-name "virtio-balloon-pci", bus PCI, alias "virtio-balloon"
-name "virtio-balloon-pci-non-transitional", bus PCI
-name "virtio-balloon-pci-transitional", bus PCI
+name "pvpanic-pci", bus PCI, secure
+name "uefi-vars-sysbus", bus System, secure
+name "uefi-vars-x64", bus System, secure
+name "usb-redir", bus usb-bus, secure
+name "virtio-balloon-device", bus virtio-bus, secure
+name "virtio-balloon-pci", bus PCI, alias "virtio-balloon", secure
+name "virtio-balloon-pci-non-transitional", bus PCI, secure
+name "virtio-balloon-pci-transitional", bus PCI, secure
 name "virtio-crypto-device", bus virtio-bus
 name "virtio-crypto-pci", bus PCI
-name "virtio-iommu-device", bus virtio-bus
-name "virtio-iommu-pci", bus PCI, alias "virtio-iommu"
-name "virtio-rng-device", bus virtio-bus
-name "virtio-rng-pci", bus PCI, alias "virtio-rng"
-name "virtio-rng-pci-non-transitional", bus PCI
-name "virtio-rng-pci-transitional", bus PCI
+name "virtio-iommu-device", bus virtio-bus, secure
+name "virtio-iommu-pci", bus PCI, alias "virtio-iommu", secure
+name "virtio-rng-device", bus virtio-bus, secure
+name "virtio-rng-pci", bus PCI, alias "virtio-rng", secure
+name "virtio-rng-pci-non-transitional", bus PCI, secure
+name "virtio-rng-pci-transitional", bus PCI, secure
+name "virtio-rtc-device", bus virtio-bus, secure
+name "virtio-rtc-pci", bus PCI, secure
 
 Watchdog devices:
-name "i6300esb", bus PCI, desc "Intel 6300ESB"
-name "ib700", bus ISA, desc "iBASE 700"
+name "i6300esb", bus PCI, desc "Intel 6300ESB", secure
+name "ib700", bus ISA, desc "iBASE 700", secure
 
 Uncategorized devices:
 name "isa-m48t59", bus ISA
@@ -632,7 +638,7 @@ name "prep-systemio", bus ISA
 name "rs6000-mc", bus ISA
 name "ufs-lu", bus ufs-bus, desc "Virtual UFS logical unit"
 ```
-Total items listed: 201
+Total items listed: 207
 
 ## 4. Storage Image Formats (`-drive format=help`)
 
@@ -651,10 +657,9 @@ stream
 dgram
 hubport
 tap
-passt
 user
 ```
-Total items listed: 8
+Total items listed: 7
 
 ## 6. Character Device Backends (`-chardev help`)
 
@@ -664,16 +669,16 @@ Available chardev backend types:
   spicevmc
   mux
   pipe
+  qemu-vdagent
   hub
   null
-  qemu-vdagent
   msmouse
   console
   socket
   spiceport
-  vc
   dbus
   memory
+  vc
   udp
   file
   serial
@@ -706,10 +711,11 @@ Available audio drivers:
 none
 dbus
 dsound
+jack
 spice
 wav
 ```
-Total items listed: 6
+Total items listed: 7
 
 ## 9. Accelerators (`-accel help`)
 
@@ -742,6 +748,8 @@ List of user creatable objects:
   iothread
   main-loop
   memory-backend-ram
+  monitor-hmp
+  monitor-qmp
   qtest
   rng-builtin
   rng-egd
@@ -752,7 +760,7 @@ List of user creatable objects:
   tls-creds-psk
   tls-creds-x509
 ```
-Total items listed: 29
+Total items listed: 31
 
 ## AQEMU Wizard Rules for this Architecture
 

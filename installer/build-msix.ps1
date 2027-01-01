@@ -57,7 +57,7 @@ if (-not $Version) {
             $Version = $raw
         }
     } else {
-        $Version = "1.7.2.0"
+        $Version = "1.7.3.0"
     }
 }
 
@@ -289,7 +289,7 @@ Write-Host "Staging files into MSIX layout..."
 $roboArgs = @(
     $BuildDir, $layoutDir, "/E", "/MT:16", "/J", "/NFL", "/NDL", "/NJH", "/NJS", "/nc", "/ns", "/np", "/R:2", "/W:2",
     "/XD", "CMakeFiles", "aqemu_autogen", "Testing", "CMakeTmp",
-    "/XF", "*.cmake", "CMakeCache.txt", "Makefile", "*.log",
+    "/XF", "*.cmake", "CMakeCache.txt", "Makefile", "*.log", ".ninja_log",
     "aqemu_err*.txt", "aqemu_out.txt", "qerr.txt", "qout.txt",
     "*.obj", "*.o", "*.a", "*.rsp", "*.d"
 )
@@ -752,6 +752,7 @@ $knownSysDlls = @(
     "WINMM.DLL", "DSOUND.DLL", "UXTHEME.DLL", "DWMAPI.DLL", "IPHLPAPI.DLL", "DNSAPI.DLL",
     "NETAPI32.DLL", "SECUR32.DLL", "CRYPT32.DLL", "BCRYPT.DLL", "NCRYPT.DLL",
     "USERENV.DLL", "WTSAPI32.DLL", "SETUPAPI.DLL", "WINHTTP.DLL", "WININET.DLL",
+    "PDH.DLL",        # Windows Performance Data Helper, imported by qemu-ga.exe
     "OPENGL32.DLL", "GLU32.DLL", "POWRPROF.DLL", "MSVCRT.DLL", "UCRTBASE.DLL",
     "NTDLL.DLL", "NTOSKRNL.EXE",
     # RPC / Print / Debug — these were missing and caused the packaging error

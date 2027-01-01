@@ -4,6 +4,7 @@
 
 #include "Audio_Settings_Window.h"
 #include "Audio_Host.h"
+#include "Utils.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -266,21 +267,28 @@ void Audio_Settings_Window::Load_Profile( bool from_host )
 {
 	Q_UNUSED( from_host );
 	const AQ_Audio_Profile p = AQ_Audio_Host_Load();
-	const int ix = Backend->findText( p.backend );
+	QString shown = p.backend.trimmed().toLower();
+	if( shown.isEmpty() || ! AQ_Audio_Host_Can_Use( shown ) )
+		shown = AQ_Pick_Host_Audio_Backend( Qemu_Binary, shown, true );
+	const int ix = Backend->findText( shown );
 	if( ix >= 0 )
 		Backend->setCurrentIndex( ix );
-	else if( ! p.backend.isEmpty() )
+	else if( ! shown.isEmpty() )
 	{
-		Backend->addItem( p.backend );
+		Backend->addItem( shown );
 		Backend->setCurrentIndex( Backend->count() - 1 );
 	}
 	Set_VM( false, AQ_Audio_Options_To_String( p.opt ), -1, -1, -1, Qemu_Binary );
-	if( ! p.backend.isEmpty() )
+	if( ! shown.isEmpty() )
 	{
-		const int bix = Backend->findText( p.backend );
+		const int bix = Backend->findText( shown );
 		if( bix >= 0 )
 			Backend->setCurrentIndex( bix );
 	}
+	if( shown == QLatin1String( "none" ) )
+		Backend->setToolTip( tr( "Host playback is off. The guest sound card will not reach the speakers." ) );
+	else
+		Backend->setToolTip( tr( "Host playback method that this launch will use." ) );
 	Use_Defaults->setChecked( false );
 }
 

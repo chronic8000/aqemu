@@ -1,8 +1,8 @@
 {
-  "binary": "C:\\Users\\chron\\CURSOR-PROJECTS\\AQEMU\\aqemu\\third_party\\qemu-install-arm64\\bin\\qemu-system-applesoc.exe",
+  "binary": "C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-applesoc.exe",
   "architecture": "applesoc",
-  "probed_at": "2026-10-25T21:37:31.775040",
-  "fallback_machine": "t8030",
+  "probed_at": "2027-01-01T18:22:38.830429",
+  "fallback_machine": "virt",
   "machines": [
     "Supported machines are:",
     "ast1030-evb          Aspeed AST1030 MiniBMC (Cortex-M4)",
@@ -574,11 +574,7 @@
     "For a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation."
   ],
   "audio_backends": [
-    "Available audio drivers:",
-    "none",
-    "dbus",
-    "dsound",
-    "wav"
+    "[timeout] qemu-system-applesoc.exe -audiodev help"
   ],
   "object_types": [
     "List of user creatable objects:",
@@ -621,7 +617,7 @@
     "drive_formats": "Supported formats: blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat\nSupported formats (read-only): blkdebug blklogwrites blkreplay blkverify bochs cloop compress copy-before-write copy-on-read dmg file ftp ftps host_device http https luks nbd null-aio null-co parallels preallocate qcow qcow2 qed quorum raw replication snapshot-access throttle vdi vhdx vmdk vpc vvfat\n",
     "chardev_backends": "Available chardev backend types: \n  msmouse\n  memory\n  socket\n  console\n  serial\n  mux\n  file\n  dbus\n  ringbuf\n  udp\n  testdev\n  hub\n  qemu-vdagent\n  wctablet\n  vc\n  null\n  pipe\n  stdio\n",
     "display": "Available display backend types:\nnone\negl-headless\ncurses\ndbus\n\nSome display backends support suboptions, which can be set with\n   -display backend,option=value,option=value...\nFor a short list of the suboptions for each display, see the top-level -help output; more detail is in the documentation.\n",
-    "audio": "Available audio drivers:\nnone\ndbus\ndsound\nwav\n",
+    "audio": "[timeout] qemu-system-applesoc.exe -audiodev help\n",
     "objects": "List of user creatable objects:\n  acpi-generic-initiator\n  acpi-generic-port\n  authz-list\n  authz-list-file\n  authz-simple\n  can-bus\n  colo-compare\n  cryptodev-backend\n  cryptodev-backend-builtin\n  dbus-display\n  dbus-vmstate\n  filter-buffer\n  filter-dump\n  filter-mirror\n  filter-redirector\n  filter-replay\n  filter-rewriter\n  input-barrier\n  iothread\n  main-loop\n  memory-backend-ram\n  rng-builtin\n  rng-egd\n  secret\n  throttle-group\n  tls-cipher-suites\n  tls-creds-anon\n  tls-creds-psk\n  tls-creds-x509\n"
   }
 }

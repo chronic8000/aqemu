@@ -13,7 +13,7 @@ IF( EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.txt" )
 	STRING( STRIP "${AQEMU_PROJECT_VERSION}" AQEMU_PROJECT_VERSION )
 ENDIF()
 IF( NOT AQEMU_PROJECT_VERSION )
-	SET( AQEMU_PROJECT_VERSION "1.7.2.0" )
+	SET( AQEMU_PROJECT_VERSION "1.7.3.0" )
 ENDIF()
 
 PROJECT( AQEMU VERSION ${AQEMU_PROJECT_VERSION} LANGUAGES CXX )
@@ -157,6 +157,7 @@ SET( aqemu_headers
 	src/VM.h
 	src/VM_Devices.h
 	src/VM_Wizard_Window.h
+	src/Debug_Control.h
 	src/VNC_Password_Window.h
 	src/WSL_Wizard_Window.h
 	src/WSL_Secure_Credentials.h
@@ -217,6 +218,7 @@ SET( aqemu_sources
 	src/Folder_Sharing_Widget.cpp
 	src/HDD_Image_Info.cpp
 	src/main.cpp
+	src/Debug_Control.cpp
 	src/Crash_Report.cpp
 	src/Main_Window.cpp
 	src/WSL_Wizard_Window.cpp
@@ -731,14 +733,11 @@ IF( AQEMU_BUNDLE_QEMU )
 		ELSE()
 			MESSAGE( WARNING "AQEMU_BUNDLE_QEMU: no share/bios-256k.bin under ${AQEMU_QEMU_PREFIX} — embedded VMs will fail to start" )
 		ENDIF()
-		# Also copy runtime DLLs required by the full feature set (slirp/user net, usb, …)
-		SET( _qemu_dll_globs
-			"${_qemu_bin_dir}/libslirp*.dll"
-			"${_qemu_bin_dir}/libusb*.dll"
-			"${_qemu_bin_dir}/libusbredir*.dll"
-		)
-		FILE( GLOB _qemu_dlls ${_qemu_dll_globs} )
-		# MSYS2 install leaves runtime DLLs under /clangarm64/bin, /ucrt64/bin, or /mingw64/bin.
+		# Copy the QEMU prefix runtime DLLs after the SPICE copy. A vendor
+		# Windows QEMU fails with STATUS_ENTRYPOINT_NOT_FOUND if MSYS2 replaces
+		# its glib, pixman, or libstdc++ beside aqemu.exe.
+		FILE( GLOB _qemu_dlls "${_qemu_bin_dir}/*.dll" )
+		# MSYS2 fills only names the QEMU prefix does not already provide.
 		IF( WIN32 )
 			aqemu_msys_bin_dirs( _msys_bins )
 			FOREACH( _cand_msys ${_msys_bins} )
@@ -748,7 +747,12 @@ IF( AQEMU_BUNDLE_QEMU )
 						"${_cand_msys}/libusb-1.0*.dll"
 						"${_cand_msys}/libusbredir*.dll"
 					)
-					LIST( APPEND _qemu_dlls ${_msys_dlls} )
+					FOREACH( _msys_dll ${_msys_dlls} )
+						GET_FILENAME_COMPONENT( _msys_dll_name "${_msys_dll}" NAME )
+						IF( NOT EXISTS "${_qemu_bin_dir}/${_msys_dll_name}" )
+							LIST( APPEND _qemu_dlls "${_msys_dll}" )
+						ENDIF()
+					ENDFOREACH()
 				ENDIF()
 			ENDFOREACH()
 		ENDIF()
@@ -933,6 +937,19 @@ IF( EXISTS "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3" )
 	)
 	INSTALL( DIRECTORY "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3/"
 		DESTINATION share/aqemu/qemu_probe_full_v3
+		FILES_MATCHING PATTERN "*.json" )
+ENDIF()
+IF( EXISTS "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3_x64" )
+	ADD_CUSTOM_COMMAND( TARGET aqemu POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E make_directory
+			"$<TARGET_FILE_DIR:aqemu>/qemu_probe_full_v3_x64"
+		COMMAND ${CMAKE_COMMAND} -E copy_directory
+			"${CMAKE_SOURCE_DIR}/qemu_probe_full_v3_x64"
+			"$<TARGET_FILE_DIR:aqemu>/qemu_probe_full_v3_x64"
+		COMMENT "Bundle qemu_probe_full_v3_x64 for x64 QEMU option lists"
+	)
+	INSTALL( DIRECTORY "${CMAKE_SOURCE_DIR}/qemu_probe_full_v3_x64/"
+		DESTINATION share/aqemu/qemu_probe_full_v3_x64
 		FILES_MATCHING PATTERN "*.json" )
 ENDIF()
 

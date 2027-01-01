@@ -1,8 +1,8 @@
 # QEMU Complete Architecture capability map: `microblaze`
 
 - **Architecture Target:** `microblaze`
-- **Binary Executable:** `C:\Users\chron\CURSOR-PROJECTS\AQEMU\aqemu\third_party\qemu-install-arm64\bin\qemu-system-microblaze.exe`
-- **Probed At:** 2026-10-25T21:37:40.804091
+- **Binary Executable:** `C:/Users/chron/CURSOR-PROJECTS/AQEMU/aqemu/build_woa/qemu-system-microblaze.exe`
+- **Probed At:** 2027-01-01T18:22:45.784330
 - **Fallback Machine Used for Context:** `none`
 
 > **INSTRUCTIONS FOR CURSOR AI:** This document contains the verified whitelist of supported flags, boards, CPUs, devices, storage drivers, audio backends, and display renderers for `qemu-system-{arch}`. Use this data as the absolute ground truth to construct and validate VM configuration parameters.
@@ -157,6 +157,7 @@ name "w25q02jvm", bus SSI, desc "Serial Flash"
 name "w25q256", bus SSI, desc "Serial Flash"
 name "w25q32", bus SSI, desc "Serial Flash"
 name "w25q32dw", bus SSI, desc "Serial Flash"
+name "w25q33pw", bus SSI, desc "Serial Flash"
 name "w25q512jv", bus SSI, desc "Serial Flash"
 name "w25q64", bus SSI, desc "Serial Flash"
 name "w25q80", bus SSI, desc "Serial Flash"
@@ -172,10 +173,10 @@ name "w25x80", bus SSI, desc "Serial Flash"
 Misc devices:
 name "guest-loader", desc "Guest Loader"
 name "loader", desc "Generic Loader"
-name "uefi-vars-sysbus", bus System
-name "uefi-vars-x64", bus System
+name "uefi-vars-sysbus", bus System, secure
+name "uefi-vars-x64", bus System, secure
 ```
-Total items listed: 143
+Total items listed: 144
 
 ## 4. Storage Image Formats (`-drive format=help`)
 
@@ -194,10 +195,9 @@ stream
 dgram
 hubport
 tap
-passt
 user
 ```
-Total items listed: 8
+Total items listed: 7
 
 ## 6. Character Device Backends (`-chardev help`)
 
@@ -218,8 +218,8 @@ Available chardev backend types:
   pipe
   hub
   vc
-  udp
   testdev
+  udp
   mux
   wctablet
   stdio
@@ -249,10 +249,11 @@ Available audio drivers:
 none
 dbus
 dsound
+jack
 spice
 wav
 ```
-Total items listed: 6
+Total items listed: 7
 
 ## 9. Accelerators (`-accel help`)
 
@@ -285,6 +286,8 @@ List of user creatable objects:
   iothread
   main-loop
   memory-backend-ram
+  monitor-hmp
+  monitor-qmp
   qtest
   rng-builtin
   rng-egd
@@ -295,7 +298,7 @@ List of user creatable objects:
   tls-creds-psk
   tls-creds-x509
 ```
-Total items listed: 29
+Total items listed: 31
 
 ## AQEMU Wizard Rules for this Architecture
 
